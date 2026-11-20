@@ -1,6 +1,6 @@
 /**
  * Demonstration accounts and institutional metadata
- * For demonstration and frontend evaluation purposes only.
+ * For demonstration and local evaluation purposes.
  */
 
 export const DEMO_ACCOUNTS = [
@@ -13,7 +13,8 @@ export const DEMO_ACCOUNTS = [
     department: 'Computer Science & Engineering',
     designation: 'Associate Professor',
     employeeId: 'EMP-1001',
-    description: 'Regular teaching faculty member submitting leave requests',
+    mustChangePassword: false,
+    description: 'Standard faculty account for submitting leaves',
   },
   {
     role: 'Administrator',
@@ -24,7 +25,8 @@ export const DEMO_ACCOUNTS = [
     department: 'Administrative Office',
     designation: 'System Administrator',
     employeeId: 'EMP-1002',
-    description: 'System administrator managing user accounts and system configuration',
+    mustChangePassword: false,
+    description: 'Administrator account for provisioning users and configuring system',
   },
   {
     role: 'Head of Department',
@@ -35,6 +37,7 @@ export const DEMO_ACCOUNTS = [
     department: 'Computer Science & Engineering',
     designation: 'Head of Department',
     employeeId: 'EMP-1003',
+    mustChangePassword: false,
     description: 'First-level leave reviewer and department supervisor',
   },
   {
@@ -46,11 +49,24 @@ export const DEMO_ACCOUNTS = [
     department: 'Executive Administration',
     designation: 'Principal',
     employeeId: 'EMP-1004',
+    mustChangePassword: false,
     description: 'Institutional head providing final leave approvals',
+  },
+  {
+    role: 'First-Login Test',
+    roleCode: 'FACULTY',
+    name: 'Dr. James Wilson (New Faculty)',
+    email: 'newfaculty@college.edu',
+    password: 'Temp#Password123',
+    department: 'Electronics & Communication Engineering',
+    designation: 'Assistant Professor',
+    employeeId: 'EMP-1005',
+    mustChangePassword: true,
+    description: 'Tests forced password change on first login',
   },
 ];
 
-export const EXISTING_EMPLOYEE_IDS = ['EMP-1001', 'EMP-1002', 'EMP-1003', 'EMP-1004'];
+export const EXISTING_EMPLOYEE_IDS = ['EMP-1001', 'EMP-1002', 'EMP-1003', 'EMP-1004', 'EMP-1005'];
 
 export const DEPARTMENTS = [
   'Computer Science & Engineering',

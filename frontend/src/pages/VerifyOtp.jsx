@@ -7,14 +7,15 @@ import {
   ArrowLeft, 
   AlertCircle, 
   CheckCircle2, 
-  KeyRound 
+  Mail 
 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
+import { verifyOtpApi, forgotPasswordApi } from '../services/api';
 
 export default function VerifyOtp() {
   const location = useLocation();
   const navigate = useNavigate();
-  const recipientEmail = location.state?.email || 'faculty@college.edu';
+  const recipientEmail = location.state?.email || '';
 
   // 6 digit OTP input state
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
@@ -23,12 +24,20 @@ export default function VerifyOtp() {
   // 5-minute (300 seconds) OTP expiration timer
   const [timeLeft, setTimeLeft] = useState(300);
 
-  // 30-second Resend Cooldown
-  const [resendCooldown, setResendCooldown] = useState(30);
+  // 60-second Resend Cooldown (enforced both client & backend)
+  const [resendCooldown, setResendCooldown] = useState(60);
 
   const [error, setError] = useState('');
-  const [successMsg, setSuccessMsg] = useState('');
+  const [successMsg, setSuccessMsg] = useState(location.state?.message || '');
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isResending, setIsResending] = useState(false);
+
+  // Redirect to forgot-password if email is missing
+  useEffect(() => {
+    if (!recipientEmail) {
+      navigate('/forgot-password', { replace: true });
+    }
+  }, [recipientEmail, navigate]);
 
   // Countdown timer effect
   useEffect(() => {
@@ -62,7 +71,6 @@ export default function VerifyOtp() {
   };
 
   const handleDigitChange = (index, value) => {
-    // Only accept numeric input
     const cleanVal = value.replace(/[^0-9]/g, '');
     const newDigits = [...digits];
 
@@ -92,69 +100,77 @@ export default function VerifyOtp() {
     }
   };
 
-  const handleResend = () => {
-    if (resendCooldown > 0) return;
-    setDigits(['', '', '', '', '', '']);
-    setTimeLeft(300); // Reset 5 min timer
-    setResendCooldown(30); // Reset 30s cooldown
+  const handleResend = async () => {
+    if (resendCooldown > 0 || isResending) return;
+
+    setIsResending(true);
     setError('');
-    setSuccessMsg('A new demonstration verification code has been issued.');
-    setTimeout(() => setSuccessMsg(''), 4000);
-    inputRefs.current[0]?.focus();
+
+    try {
+      const res = await forgotPasswordApi(recipientEmail);
+      if (res.success) {
+        setDigits(['', '', '', '', '', '']);
+        setTimeLeft(300); // Reset 5 min timer
+        setResendCooldown(60); // 60s cooldown enforced
+        setSuccessMsg('A fresh verification code has been dispatched to your email.');
+        setTimeout(() => setSuccessMsg(''), 5000);
+        inputRefs.current[0]?.focus();
+      } else {
+        if (res.remainingCooldown) {
+          setResendCooldown(res.remainingCooldown);
+        }
+        setError(res.message || 'Failed to resend code. Please try again.');
+      }
+    } catch {
+      setError('Network communication failed during resend.');
+    } finally {
+      setIsResending(false);
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const otpCode = digits.join('');
 
     if (timeLeft === 0) {
-      setError('The demonstration verification code has expired. Please click "Resend Code" to request a fresh code.');
+      setError('The verification code has expired. Please click "Resend Code" to obtain a fresh OTP.');
       return;
     }
 
     if (otpCode.length < 6) {
-      setError('Please enter all 6 digits of the verification code');
+      setError('Please enter all 6 digits of the verification code.');
       return;
     }
 
     setIsVerifying(true);
+    setError('');
 
-    setTimeout(() => {
-      setIsVerifying(false);
-      // Strictly enforce requirement: Accept ONLY 123456 as valid demo OTP
-      if (otpCode !== '123456') {
-        setError('Invalid verification code. For this demonstration, only 123456 is accepted.');
-        return;
+    try {
+      const res = await verifyOtpApi(recipientEmail, otpCode);
+
+      if (res.success && res.resetToken) {
+        // Forward to Reset Password with single-use reset authorization token
+        navigate('/reset-password', {
+          state: {
+            email: recipientEmail,
+            resetToken: res.resetToken,
+          },
+        });
+      } else {
+        setError(res.message || 'Verification failed. Please check the code and try again.');
       }
-
-      // Valid OTP: proceed to Reset Password
-      navigate('/reset-password', {
-        state: { 
-          email: recipientEmail, 
-          verified: true 
-        },
-      });
-    }, 600);
+    } catch {
+      setError('Server error during code verification.');
+    } finally {
+      setIsVerifying(false);
+    }
   };
 
   return (
     <AuthLayout
       title="Verify Identity (OTP)"
-      subtitle={`Enter the 6-digit code sent to ${recipientEmail}`}
+      subtitle={`Enter the 6-digit code dispatched to ${recipientEmail}`}
     >
-      {/* Demonstration Code Advisory */}
-      <div className="mb-6 p-3.5 rounded-xl bg-blue-50/70 border border-blue-200/90 flex items-start gap-3">
-        <KeyRound className="w-5 h-5 text-secondary shrink-0 mt-0.5" />
-        <div className="text-xs text-blue-900 space-y-1">
-          <p className="font-semibold">
-            Demonstration OTP: <span className="font-mono bg-blue-100 px-1.5 py-0.5 rounded text-primary">123456</span>
-          </p>
-          <p className="text-blue-700">
-            For demonstration testing, only code <strong>123456</strong> is accepted. All other 6-digit codes will be rejected.
-          </p>
-        </div>
-      </div>
-
       {/* Expiration Timer Indicator */}
       <div className="flex items-center justify-between bg-slate-50 border border-slate-200 px-4 py-2.5 rounded-xl mb-6 text-xs">
         <div className="flex items-center gap-2 text-slate-600">
@@ -174,11 +190,19 @@ export default function VerifyOtp() {
         </div>
       )}
 
+      {/* Error Alert */}
+      {error && (
+        <div className="mb-4 p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs flex items-center gap-2 animate-in fade-in duration-150">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+
       {/* OTP Form */}
       <form onSubmit={handleSubmit} className="space-y-6">
         <div>
           <label className="block text-xs font-semibold text-slate-700 text-center mb-3">
-            Enter 6-Digit Verification Code
+            Enter 6-Digit Email Verification Code
           </label>
           <div className="flex justify-center gap-2 sm:gap-3">
             {digits.map((digit, idx) => (
@@ -191,7 +215,7 @@ export default function VerifyOtp() {
                 value={digit}
                 onChange={(e) => handleDigitChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
-                disabled={timeLeft === 0}
+                disabled={timeLeft === 0 || isVerifying}
                 className={`w-11 h-13 sm:w-12 sm:h-14 text-center text-xl font-mono font-bold rounded-xl border bg-white focus:outline-none transition-all shadow-2xs ${
                   timeLeft === 0
                     ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed'
@@ -204,12 +228,6 @@ export default function VerifyOtp() {
               />
             ))}
           </div>
-          {error && (
-            <p className="text-xs text-error mt-3 text-center flex items-center justify-center gap-1.5">
-              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
-              {error}
-            </p>
-          )}
         </div>
 
         {/* Action Buttons */}
@@ -224,26 +242,28 @@ export default function VerifyOtp() {
             ) : (
               <>
                 <ShieldCheck className="w-4 h-4" />
-                Verify Code & Proceed
+                Verify Code & Set Password
               </>
             )}
           </button>
 
-          {/* Resend OTP button */}
+          {/* Resend OTP button with 60s cooldown */}
           <div className="text-center">
             <button
               type="button"
               onClick={handleResend}
-              disabled={resendCooldown > 0}
+              disabled={resendCooldown > 0 || isResending}
               className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors ${
-                resendCooldown > 0
+                resendCooldown > 0 || isResending
                   ? 'text-slate-400 cursor-not-allowed'
                   : 'text-secondary hover:text-primary cursor-pointer'
               }`}
             >
-              <RotateCcw className="w-3 h-3" />
+              <RotateCcw className={`w-3 h-3 ${isResending ? 'animate-spin' : ''}`} />
               {resendCooldown > 0 ? (
                 <span>Resend Code available in {resendCooldown}s</span>
+              ) : isResending ? (
+                <span>Sending new code...</span>
               ) : (
                 <span>Did not receive code? Resend Code</span>
               )}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { 
   ShieldAlert, 
   User, 
@@ -15,19 +15,12 @@ import {
   AlertCircle 
 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
-import { 
-  DEPARTMENTS, 
-  DESIGNATIONS, 
-  ROLES, 
-  EXISTING_EMPLOYEE_IDS 
-} from '../data/demoAccounts';
-import { 
-  validateEmail, 
-  validateEmployeeId, 
-  generateSecureTemporaryPassword 
-} from '../utils/validation';
+import { DEPARTMENTS, DESIGNATIONS, ROLES } from '../data/demoAccounts';
+import { validateEmail } from '../utils/validation';
+import { createUserApi } from '../services/api';
 
 export default function CreateAccount() {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     fullName: '',
     employeeId: '',
@@ -39,6 +32,7 @@ export default function CreateAccount() {
   });
 
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [createdModal, setCreatedModal] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -49,9 +43,10 @@ export default function CreateAccount() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
+    if (serverError) setServerError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
@@ -59,9 +54,8 @@ export default function CreateAccount() {
       newErrors.fullName = 'Full name is required';
     }
 
-    const empCheck = validateEmployeeId(formData.employeeId, EXISTING_EMPLOYEE_IDS);
-    if (!empCheck.valid) {
-      newErrors.employeeId = empCheck.error;
+    if (!formData.employeeId.trim()) {
+      newErrors.employeeId = 'Employee ID is required';
     }
 
     if (!formData.email.trim()) {
@@ -70,22 +64,51 @@ export default function CreateAccount() {
       newErrors.email = 'Please provide a valid college email format';
     }
 
+    if (!formData.department.trim()) {
+      newErrors.department = 'Department is required';
+    }
+
+    if (!formData.designation.trim()) {
+      newErrors.designation = 'Designation is required';
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
     setIsSubmitting(true);
+    setServerError('');
 
-    setTimeout(() => {
-      setIsSubmitting(false);
-      // Cryptographically secure temporary password generated using window.crypto.getRandomValues()
-      const tempPassword = generateSecureTemporaryPassword(10);
-      setCreatedModal({
-        ...formData,
-        tempPassword,
+    try {
+      const res = await createUserApi({
+        name: formData.fullName.trim(),
+        employeeId: formData.employeeId.trim().toUpperCase(),
+        email: formData.email.trim().toLowerCase(),
+        department: formData.department.trim(),
+        designation: formData.designation.trim(),
+        role: formData.role,
+        isActive: formData.accountStatus === 'ACTIVE',
       });
-    }, 700);
+
+      if (res.success && res.user) {
+        setCreatedModal({
+          fullName: res.user.name,
+          employeeId: res.user.employeeId,
+          email: res.user.email,
+          department: res.user.department,
+          designation: res.user.designation,
+          role: res.user.role,
+          tempPassword: res.temporaryPassword,
+        });
+      } else {
+        setServerError(res.message || 'Failed to create faculty account.');
+      }
+    } catch {
+      setServerError('A network error occurred while communicating with the server.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   const copyToClipboard = () => {
@@ -99,21 +122,32 @@ export default function CreateAccount() {
   return (
     <AuthLayout
       title="Register Faculty Account"
-      subtitle="Administrative portal for registering new faculty and institutional staff."
+      subtitle="Administrative portal for provisioning official faculty and staff accounts."
     >
       {/* Strict Administrative Notice */}
       <div className="mb-6 p-4 rounded-xl bg-amber-50/70 border border-amber-200/90 flex items-start gap-3">
         <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="text-xs text-amber-800 space-y-1">
           <p className="font-semibold text-amber-900">
-            Authorized Administrative Interface
+            Authorized Administrator Action
           </p>
           <p>
-            Public faculty self-registration is strictly disallowed by college policy. 
-            Accounts must be provisioned by the Administrator. Full RBAC enforcement will be integrated with the backend in Phase 2.
+            Public faculty self-registration is strictly disallowed. Accounts must be registered 
+            by an authenticated Administrator. A secure temporary password will be generated and saved in MongoDB.
           </p>
         </div>
       </div>
+
+      {/* Server Error Alert */}
+      {serverError && (
+        <div className="mb-6 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-rose-50 border-rose-200 text-rose-800 animate-in fade-in duration-150">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold">Creation Error: </span>
+            <span>{serverError}</span>
+          </div>
+        </div>
+      )}
 
       {/* Account Creation Form */}
       <form onSubmit={handleSubmit} className="space-y-4">
@@ -132,6 +166,7 @@ export default function CreateAccount() {
               value={formData.fullName}
               onChange={handleChange}
               placeholder="e.g. Dr. Arthur Pendelton"
+              disabled={isSubmitting}
               className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                 errors.fullName
                   ? 'border-error focus:ring-1 focus:ring-error'
@@ -164,6 +199,7 @@ export default function CreateAccount() {
                 value={formData.employeeId}
                 onChange={handleChange}
                 placeholder="e.g. EMP-2045"
+                disabled={isSubmitting}
                 className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-white focus:outline-none uppercase transition-colors ${
                   errors.employeeId
                     ? 'border-error focus:ring-1 focus:ring-error'
@@ -171,14 +207,10 @@ export default function CreateAccount() {
                 }`}
               />
             </div>
-            {errors.employeeId ? (
+            {errors.employeeId && (
               <p className="text-xs text-error mt-1 flex items-center gap-1">
                 <AlertCircle className="w-3.5 h-3.5" />
                 {errors.employeeId}
-              </p>
-            ) : (
-              <p className="text-[11px] text-slate-400 mt-1">
-                Taken demo IDs: EMP-1001 to EMP-1004
               </p>
             )}
           </div>
@@ -198,6 +230,7 @@ export default function CreateAccount() {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="e.g. a.pendelton@college.edu"
+                disabled={isSubmitting}
                 className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                   errors.email
                     ? 'border-error focus:ring-1 focus:ring-error'
@@ -229,6 +262,7 @@ export default function CreateAccount() {
                 name="department"
                 value={formData.department}
                 onChange={handleChange}
+                disabled={isSubmitting}
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
               >
                 {DEPARTMENTS.map((dept) => (
@@ -238,6 +272,9 @@ export default function CreateAccount() {
                 ))}
               </select>
             </div>
+            {errors.department && (
+              <p className="text-xs text-error mt-1">{errors.department}</p>
+            )}
           </div>
 
           {/* Designation */}
@@ -253,6 +290,7 @@ export default function CreateAccount() {
                 name="designation"
                 value={formData.designation}
                 onChange={handleChange}
+                disabled={isSubmitting}
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
               >
                 {DESIGNATIONS.map((desig) => (
@@ -262,6 +300,9 @@ export default function CreateAccount() {
                 ))}
               </select>
             </div>
+            {errors.designation && (
+              <p className="text-xs text-error mt-1">{errors.designation}</p>
+            )}
           </div>
         </div>
 
@@ -280,6 +321,7 @@ export default function CreateAccount() {
                 name="role"
                 value={formData.role}
                 onChange={handleChange}
+                disabled={isSubmitting}
                 className="w-full pl-9 pr-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
               >
                 {ROLES.map((r) => (
@@ -300,6 +342,7 @@ export default function CreateAccount() {
               name="accountStatus"
               value={formData.accountStatus}
               onChange={handleChange}
+              disabled={isSubmitting}
               className="w-full px-3 py-2 text-sm rounded-lg border border-slate-300 bg-white focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary"
             >
               <option value="ACTIVE">Active (Can Log In)</option>
@@ -312,8 +355,8 @@ export default function CreateAccount() {
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start gap-2">
           <Key className="w-4 h-4 text-secondary shrink-0 mt-0.5" />
           <p>
-            Upon account provisioning, the system will generate a cryptographically secure 
-            temporary password. The faculty member must change this password during their first login.
+            The backend will generate a cryptographically secure temporary password and hash it before saving. 
+            The new faculty member must change their password during their first login.
           </p>
         </div>
 
@@ -333,14 +376,20 @@ export default function CreateAccount() {
         </div>
       </form>
 
-      {/* Back to Login */}
-      <div className="mt-6 pt-4 border-t border-slate-100 text-center">
+      {/* Back Navigation */}
+      <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
         <Link
-          to="/login"
-          className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-primary transition-colors font-medium"
+          to="/dashboard/admin"
+          className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary transition-colors font-medium"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Return to Portal Login
+          Back to Admin Dashboard
+        </Link>
+        <Link
+          to="/login"
+          className="text-secondary hover:text-primary font-medium"
+        >
+          Portal Login
         </Link>
       </div>
 
@@ -354,10 +403,10 @@ export default function CreateAccount() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-slate-800">
-                  Account Successfully Provisioned
+                  Account Created in MongoDB
                 </h3>
                 <span className="text-xs text-emerald-700 font-medium">
-                  Frontend Demonstration Flow
+                  Official Account Provisioned
                 </span>
               </div>
             </div>
@@ -380,6 +429,10 @@ export default function CreateAccount() {
                 <span className="font-medium text-slate-700">{createdModal.department}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
+                <span className="text-slate-400">Designation:</span>
+                <span className="font-medium text-slate-700">{createdModal.designation}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-200/60">
                 <span className="text-slate-400">Role Assigned:</span>
                 <span className="font-bold text-primary">{createdModal.role}</span>
               </div>
@@ -387,7 +440,7 @@ export default function CreateAccount() {
               {/* Temporary Password Box */}
               <div className="pt-2">
                 <span className="text-slate-500 font-medium block mb-1">
-                  Generated Temporary Password:
+                  Generated Temporary Password (Share with user securely):
                 </span>
                 <div className="flex items-center justify-between bg-white px-3 py-2 rounded-lg border border-secondary/30">
                   <code className="text-sm font-mono font-bold text-primary tracking-wider">
@@ -408,8 +461,8 @@ export default function CreateAccount() {
             <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg text-xs text-blue-800 mb-6 flex items-start gap-2">
               <Key className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
               <p>
-                <strong>Security Requirement:</strong> The user will be prompted to change 
-                this temporary password at <code className="bg-blue-100 px-1 py-0.5 rounded">/change-password</code> immediately upon first login.
+                <strong>Security Policy (FR-13):</strong> This user will be automatically prompted 
+                to configure a new permanent password immediately upon first login.
               </p>
             </div>
 
@@ -419,13 +472,13 @@ export default function CreateAccount() {
                 onClick={() => setCreatedModal(null)}
                 className="flex-1 py-2 px-3 text-xs font-semibold rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
               >
-                Create Another Account
+                Register Another User
               </button>
               <Link
-                to="/login"
+                to="/dashboard/admin"
                 className="flex-1 py-2 px-3 text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white text-center transition-colors shadow-xs"
               >
-                Return to Login
+                Back to Dashboard
               </Link>
             </div>
           </div>

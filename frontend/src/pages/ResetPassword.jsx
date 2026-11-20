@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { 
   Lock, 
@@ -13,11 +13,13 @@ import {
 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
 import { evaluatePassword } from '../utils/validation';
+import { resetPasswordApi } from '../services/api';
 
 export default function ResetPassword() {
   const location = useLocation();
   const navigate = useNavigate();
-  const email = location.state?.email || 'faculty@college.edu';
+  const email = location.state?.email || '';
+  const resetToken = location.state?.resetToken || '';
 
   const [formData, setFormData] = useState({
     newPassword: '',
@@ -27,8 +29,16 @@ export default function ResetPassword() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
+
+  // Guard: require email and valid resetToken from previous step
+  useEffect(() => {
+    if (!email || !resetToken) {
+      navigate('/forgot-password', { replace: true });
+    }
+  }, [email, resetToken, navigate]);
 
   const pwdEvaluation = evaluatePassword(formData.newPassword);
 
@@ -38,9 +48,10 @@ export default function ResetPassword() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
+    if (serverError) setServerError('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
@@ -62,11 +73,26 @@ export default function ResetPassword() {
     }
 
     setIsSubmitting(true);
+    setServerError('');
 
-    setTimeout(() => {
+    try {
+      const res = await resetPasswordApi({
+        email,
+        resetToken,
+        newPassword: formData.newPassword,
+        confirmPassword: formData.confirmPassword,
+      });
+
+      if (res.success) {
+        setIsSuccess(true);
+      } else {
+        setServerError(res.message || 'Failed to reset password. The authorization token may have expired.');
+      }
+    } catch {
+      setServerError('A network error occurred while updating your password.');
+    } finally {
       setIsSubmitting(false);
-      setIsSuccess(true);
-    }, 700);
+    }
   };
 
   return (
@@ -74,6 +100,17 @@ export default function ResetPassword() {
       title="Create New Password"
       subtitle={`Enter a strong, secure password for ${email}`}
     >
+      {/* Server Error Alert */}
+      {serverError && (
+        <div className="mb-6 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-rose-50 border-rose-200 text-rose-800 animate-in fade-in duration-150">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold">Reset Error: </span>
+            <span>{serverError}</span>
+          </div>
+        </div>
+      )}
+
       {isSuccess ? (
         /* Success Screen */
         <div className="text-center py-4 space-y-4 animate-in fade-in duration-200">
@@ -82,11 +119,11 @@ export default function ResetPassword() {
           </div>
           <div>
             <h3 className="text-lg font-bold text-slate-800">
-              Password Reset Successful
+              Password Reset Complete
             </h3>
             <p className="text-xs text-slate-500 mt-1.5 max-w-sm mx-auto">
-              Your password has been successfully reset in this demonstration flow. 
-              You can now log in to the portal using your new credentials.
+              Your password has been updated in MongoDB and all older active sessions have been invalidated. 
+              You can now sign in with your new credentials.
             </p>
           </div>
 
@@ -118,6 +155,7 @@ export default function ResetPassword() {
                 value={formData.newPassword}
                 onChange={handleChange}
                 placeholder="Enter at least 8 characters"
+                disabled={isSubmitting}
                 className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                   errors.newPassword
                     ? 'border-error focus:ring-1 focus:ring-error'
@@ -197,12 +235,12 @@ export default function ResetPassword() {
                   <span>Lowercase letter</span>
                 </div>
                 <div className="flex items-center gap-1.5">
-                  {pwdEvaluation.checks.hasNumber || pwdEvaluation.checks.hasSpecial ? (
+                  {pwdEvaluation.checks.hasNumber && pwdEvaluation.checks.hasSpecial ? (
                     <Check className="w-3.5 h-3.5 text-emerald-600" />
                   ) : (
                     <X className="w-3.5 h-3.5 text-slate-400" />
                   )}
-                  <span>Number or symbol</span>
+                  <span>Number & special char</span>
                 </div>
               </div>
             </div>
@@ -223,6 +261,7 @@ export default function ResetPassword() {
                 value={formData.confirmPassword}
                 onChange={handleChange}
                 placeholder="Re-enter your new password"
+                disabled={isSubmitting}
                 className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                   errors.confirmPassword
                     ? 'border-error focus:ring-1 focus:ring-error'

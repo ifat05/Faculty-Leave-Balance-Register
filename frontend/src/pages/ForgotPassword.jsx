@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Mail, ArrowLeft, Send, AlertCircle, Info } from 'lucide-react';
+import { Mail, ArrowLeft, Send, AlertCircle, Info, CheckCircle2 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
 import { validateEmail } from '../utils/validation';
+import { forgotPasswordApi } from '../services/api';
 
 export default function ForgotPassword() {
   const navigate = useNavigate();
@@ -10,7 +11,7 @@ export default function ForgotPassword() {
   const [error, setError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim()) {
       setError('Please enter your registered institutional email');
@@ -24,20 +25,44 @@ export default function ForgotPassword() {
     setError('');
     setIsLoading(true);
 
-    // Demonstration OTP issuance simulation
-    setTimeout(() => {
+    try {
+      const cleanEmail = email.trim().toLowerCase();
+      const res = await forgotPasswordApi(cleanEmail);
+
+      if (res.success) {
+        // Navigate to OTP verification page
+        navigate('/verify-otp', {
+          state: { 
+            email: cleanEmail,
+            message: res.message,
+          },
+        });
+      } else {
+        setError(res.message || 'Failed to dispatch verification code. Please check server configuration.');
+      }
+    } catch {
+      setError('Network communication failed. Please ensure the backend server is running.');
+    } finally {
       setIsLoading(false);
-      navigate('/verify-otp', {
-        state: { email: email.trim() },
-      });
-    }, 600);
+    }
   };
 
   return (
     <AuthLayout
       title="Reset Your Password"
-      subtitle="Enter your registered institutional email address to receive a verification code (OTP)."
+      subtitle="Enter your registered institutional email address to receive a real 6-digit verification code (OTP)."
     >
+      {/* Error Alert */}
+      {error && (
+        <div className="mb-6 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-rose-50 border-rose-200 text-rose-800 animate-in fade-in duration-150">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold">Reset Request Notice: </span>
+            <span>{error}</span>
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         {/* Email Field */}
         <div>
@@ -56,6 +81,7 @@ export default function ForgotPassword() {
                 if (error) setError('');
               }}
               placeholder="e.g. faculty@college.edu"
+              disabled={isLoading}
               className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                 error
                   ? 'border-error focus:ring-1 focus:ring-error'
@@ -63,20 +89,14 @@ export default function ForgotPassword() {
               }`}
             />
           </div>
-          {error && (
-            <p className="text-xs text-error mt-1 flex items-center gap-1">
-              <AlertCircle className="w-3.5 h-3.5" />
-              {error}
-            </p>
-          )}
         </div>
 
-        {/* Demo Flow Advisory */}
+        {/* Real SMTP Delivery Advisory */}
         <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-600 flex items-start gap-2">
           <Info className="w-4 h-4 text-secondary shrink-0 mt-0.5" />
           <p>
-            <strong>Phase 1A Demonstration Note:</strong> Actual Gmail SMTP delivery will be configured in Phase 2. 
-            For this demonstration flow, you can enter any valid institutional email and proceed to verify the demonstration OTP code.
+            The backend dispatches a real, single-use 6-digit OTP to your registered inbox via Gmail SMTP. 
+            The code expires in 5 minutes and is subject to a 60-second resend cooldown.
           </p>
         </div>
 

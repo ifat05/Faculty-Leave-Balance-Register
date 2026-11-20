@@ -15,9 +15,13 @@ import {
 import AuthLayout from '../layouts/AuthLayout';
 import { DEMO_ACCOUNTS } from '../data/demoAccounts';
 import { validateEmail } from '../utils/validation';
+import { useAuth } from '../context/AuthContext';
+import { getRoleDashboard } from '../components/ProtectedRoute';
 
 export default function Login() {
   const navigate = useNavigate();
+  const { login } = useAuth();
+
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -25,6 +29,7 @@ export default function Login() {
   });
   const [showPassword, setShowPassword] = useState(false);
   const [errors, setErrors] = useState({});
+  const [serverError, setServerError] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [demoMessage, setDemoMessage] = useState(null);
 
@@ -37,6 +42,7 @@ export default function Login() {
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
+    if (serverError) setServerError('');
     if (demoMessage) setDemoMessage(null);
   };
 
@@ -47,13 +53,14 @@ export default function Login() {
       rememberMe: true,
     });
     setErrors({});
+    setServerError('');
     setDemoMessage({
       type: 'info',
-      text: `Loaded demo credentials for ${account.role} (${account.name}).`,
+      text: `Loaded credentials for ${account.role} (${account.name}). Click "Sign In to Portal" to authenticate.`,
     });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const newErrors = {};
 
@@ -73,26 +80,25 @@ export default function Login() {
     }
 
     setIsLoading(true);
+    setServerError('');
 
-    // Demonstration login simulation (Phase 1A frontend demonstration)
-    setTimeout(() => {
-      setIsLoading(false);
-      const matched = DEMO_ACCOUNTS.find(
-        (a) => a.email.toLowerCase() === formData.email.trim().toLowerCase()
-      );
+    try {
+      const result = await login(formData.email.trim(), formData.password);
 
-      if (matched) {
-        setDemoMessage({
-          type: 'success',
-          text: `Demo Verification Successful for ${matched.role} (${matched.name}). In Phase 2, this will redirect to the ${matched.role} Dashboard with real JWT credentials.`,
-        });
+      if (result.success) {
+        if (result.mustChangePassword) {
+          navigate('/change-password', { replace: true });
+        } else {
+          navigate(getRoleDashboard(result.user.role), { replace: true });
+        }
       } else {
-        setDemoMessage({
-          type: 'success',
-          text: `Demo Form Validated. Entered Email: ${formData.email}. Backend authentication will be connected in Phase 2.`,
-        });
+        setServerError(result.message || 'Authentication failed. Please verify your credentials.');
       }
-    }, 600);
+    } catch (err) {
+      setServerError('An unexpected error occurred during login. Please check server connectivity.');
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
@@ -107,23 +113,23 @@ export default function Login() {
             <Sparkles className="w-3.5 h-3.5 text-secondary" />
             Quick-Fill Demonstration Accounts
           </span>
-          <span className="text-[11px] text-slate-400">Phase 1A Frontend Demo</span>
+          <span className="text-[11px] text-slate-400 font-mono">Real Auth API</span>
         </div>
         <p className="text-xs text-slate-500 mb-3">
-          Click any role below to prefill demo credentials:
+          Click any role below to prefill credentials and authenticate via the backend:
         </p>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {DEMO_ACCOUNTS.map((acc) => (
             <button
-              key={acc.roleCode}
+              key={acc.email}
               type="button"
               onClick={() => fillDemoAccount(acc)}
-              className="text-left p-2.5 rounded-lg border border-slate-200 bg-white hover:border-secondary hover:bg-slate-50/80 transition-all text-xs group cursor-pointer"
+              className="text-left p-2 rounded-lg border border-slate-200 bg-white hover:border-secondary hover:bg-slate-50/80 transition-all text-xs group cursor-pointer"
             >
-              <div className="font-semibold text-slate-700 group-hover:text-primary">
+              <div className="font-semibold text-slate-700 group-hover:text-primary truncate">
                 {acc.role}
               </div>
-              <div className="text-[11px] text-slate-400 truncate">
+              <div className="text-[10px] text-slate-400 truncate">
                 {acc.email}
               </div>
             </button>
@@ -131,21 +137,22 @@ export default function Login() {
         </div>
       </div>
 
-      {/* Demo Feedback Alert */}
+      {/* Demo Selection Alert */}
       {demoMessage && (
-        <div
-          className={`mb-6 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 ${
-            demoMessage.type === 'success'
-              ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-              : 'bg-blue-50 border-blue-200 text-blue-800'
-          }`}
-        >
-          {demoMessage.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
-          )}
+        <div className="mb-6 p-3 rounded-xl border text-xs flex items-start gap-2.5 bg-blue-50 border-blue-200 text-blue-800">
+          <AlertCircle className="w-4 h-4 text-blue-600 shrink-0 mt-0.5" />
           <span>{demoMessage.text}</span>
+        </div>
+      )}
+
+      {/* Server Error Alert */}
+      {serverError && (
+        <div className="mb-6 p-3.5 rounded-xl border text-xs flex items-start gap-2.5 bg-rose-50 border-rose-200 text-rose-800 animate-in fade-in duration-150">
+          <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+          <div>
+            <span className="font-semibold">Authentication Error: </span>
+            <span>{serverError}</span>
+          </div>
         </div>
       )}
 
@@ -166,6 +173,7 @@ export default function Login() {
               value={formData.email}
               onChange={handleChange}
               placeholder="e.g. faculty@college.edu"
+              disabled={isLoading}
               className={`w-full pl-9 pr-3 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                 errors.email
                   ? 'border-error focus:ring-1 focus:ring-error'
@@ -204,6 +212,7 @@ export default function Login() {
               value={formData.password}
               onChange={handleChange}
               placeholder="Enter your portal password"
+              disabled={isLoading}
               className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                 errors.password
                   ? 'border-error focus:ring-1 focus:ring-error'
@@ -266,7 +275,7 @@ export default function Login() {
             className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary font-medium transition-colors"
           >
             <KeyRound className="w-3.5 h-3.5 text-secondary" />
-            First login with a temporary password? Click here
+            First login with temporary password? Click here
           </Link>
         </div>
         <div className="pt-2 border-t border-slate-50">
@@ -276,7 +285,7 @@ export default function Login() {
             className="inline-flex items-center gap-1 text-secondary hover:text-primary font-semibold transition-colors ml-1"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            Register Faculty Account
+            Register Faculty Account (Admin Only)
           </Link>
         </div>
       </div>

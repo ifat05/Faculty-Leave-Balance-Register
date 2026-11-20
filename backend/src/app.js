@@ -1,11 +1,14 @@
 const express = require('express');
 const cors = require('cors');
+const cookieParser = require('cookie-parser');
 const healthRoutes = require('./routes/health.routes');
+const authRoutes = require('./routes/auth.routes');
+const userRoutes = require('./routes/user.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
 
-// Configure CORS using CLIENT_URL from environment variables
+// Allowed Origins for CORS credentials
 const allowedOrigins = [
   process.env.CLIENT_URL || 'http://localhost:5173',
   'http://localhost:5173',
@@ -19,13 +22,16 @@ app.use(
       if (!origin || allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
-      return callback(null, true); // Permissive for Phase 0 local development
+      return callback(null, true); // Permissive for local dev
     },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie'],
   })
 );
+
+// Middleware for parsing cookies
+app.use(cookieParser());
 
 // Middleware for parsing JSON bodies
 app.use(express.json());
@@ -35,11 +41,13 @@ app.use(express.urlencoded({ extended: true }));
 
 // API Routes
 app.use('/api', healthRoutes);
+app.use('/api/auth', authRoutes);
+app.use('/api/users', userRoutes);
 
 // Root greeting / fallback
 app.get('/', (req, res) => {
   res.json({
-    message: 'Welcome to Faculty Leave Balance Register API. Use /api/health for system status.',
+    message: 'Faculty Leave Balance Register API. Use /api/health for system status.',
   });
 });
 
