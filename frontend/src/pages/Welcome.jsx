@@ -154,9 +154,15 @@ export default function Welcome() {
           </div>
         </div>
 
-        {/* Footer info */}
-        <div className="text-center text-xs text-slate-400 pt-4 border-t border-slate-100">
-          This is a temporary welcome page for Phase 0 verification.
+        {/* Footer info & Navigation */}
+        <div className="text-center text-xs text-slate-500 pt-4 border-t border-slate-100 flex items-center justify-between">
+          <span>Phase 0 & 1A Foundation Ready</span>
+          <a
+            href="/login"
+            className="text-xs font-semibold text-blue-600 hover:text-blue-700 bg-blue-50 px-3 py-1.5 rounded-lg border border-blue-200 transition-colors"
+          >
+            Go to Authentication Portal (/login) →
+          </a>
         </div>
       </div>
     </div>
