@@ -19,6 +19,7 @@ const startServer = async () => {
     console.log(`📡 Server running on http://localhost:${PORT}`);
     console.log(`🩺 Health check:   http://localhost:${PORT}/api/health`);
     console.log(`🌍 Environment:    ${process.env.NODE_ENV || 'development'}`);
+    console.log(`✉️  Email Service:  Gmail SMTP (${process.env.EMAIL_USER ? 'Configured' : 'Not Configured'})`);
     console.log(`=================================================\n`);
   });
 

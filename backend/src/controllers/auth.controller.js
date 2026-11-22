@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const User = require('../models/User');
@@ -10,6 +11,7 @@ const {
   hashResetToken 
 } = require('../services/token.service');
 const { sendPasswordResetOtp, isEmailConfigured } = require('../services/email.service');
+const { recordFailedLogin, resetAccountFailedAttempts } = require('../middleware/rateLimiter');
 
 /**
  * Validates password strength rules
@@ -42,10 +44,27 @@ const login = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
+    // Check database connection readiness
+    if (mongoose.connection.readyState !== 1) {
+      console.warn(`[Auth Diagnostic] Login aborted for ${cleanEmail}: Database not connected (readyState: ${mongoose.connection.readyState})`);
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please ensure MongoDB is connected and try again.',
+      });
+    }
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[Auth Diagnostic] Processing login attempt for: ${cleanEmail}`);
+    }
+
     // Find user in MongoDB
     const user = await User.findOne({ email: cleanEmail });
 
     if (!user) {
+      recordFailedLogin(cleanEmail);
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[Auth Diagnostic] Login failed: User not found for ${cleanEmail}`);
+      }
       return res.status(401).json({
         success: false,
         message: 'Invalid institutional email or password.',
@@ -54,6 +73,9 @@ const login = async (req, res) => {
 
     // Check account status
     if (!user.isActive) {
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[Auth Diagnostic] Login rejected: Account deactivated for ${cleanEmail}`);
+      }
       return res.status(403).json({
         success: false,
         message: 'Your account has been deactivated. Please contact the administrator.',
@@ -63,17 +85,28 @@ const login = async (req, res) => {
     // Verify password hash
     const isMatch = await user.comparePassword(password);
     if (!isMatch) {
+      recordFailedLogin(cleanEmail);
+      if (process.env.NODE_ENV === 'development') {
+        console.log(`[Auth Diagnostic] Login failed: Password mismatch for ${cleanEmail}`);
+      }
       return res.status(401).json({
         success: false,
         message: 'Invalid institutional email or password.',
       });
     }
 
+    // Reset failed login attempts on successful credentials match
+    resetAccountFailedAttempts(cleanEmail);
+
     // Generate JWT containing tokenVersion
     const token = generateToken(user);
 
     // Set secure HTTP-only cookie
     setAuthCookie(res, token);
+
+    if (process.env.NODE_ENV === 'development') {
+      console.log(`[Auth Diagnostic] Login successful for: ${cleanEmail} (Role: ${user.role})`);
+    }
 
     return res.status(200).json({
       success: true,
@@ -82,10 +115,16 @@ const login = async (req, res) => {
       mustChangePassword: user.mustChangePassword,
     });
   } catch (error) {
-    console.error('[Login Controller Error]', error);
+    console.error('[Login Controller Error]', error.message);
+    if (error.name === 'MongooseError' && error.message.includes('buffering timed out')) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please try again later.',
+      });
+    }
     return res.status(500).json({
       success: false,
-      message: 'An error occurred during authentication.',
+      message: 'Authentication service unavailable. Please try again later.',
     });
   }
 };

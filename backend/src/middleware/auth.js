@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const mongoose = require('mongoose');
 const User = require('../models/User');
 const { getCookieName, getJwtSecret } = require('../services/token.service');
 
@@ -8,6 +9,13 @@ const { getCookieName, getJwtSecret } = require('../services/token.service');
  */
 const protect = async (req, res, next) => {
   try {
+    if (mongoose.connection.readyState !== 1) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database connection unavailable. Please try again later.',
+      });
+    }
+
     const cookieName = getCookieName();
     const token = req.cookies ? req.cookies[cookieName] : null;
 

@@ -1,5 +1,6 @@
 const express = require('express');
 const { getDatabaseStatus } = require('../config/db');
+const { isEmailConfigured } = require('../services/email.service');
 
 const router = express.Router();
 
@@ -16,6 +17,9 @@ router.get('/health', (req, res) => {
     message: 'Faculty Leave Balance Register API is running',
     database: {
       status: dbStatus,
+    },
+    emailService: {
+      configured: isEmailConfigured(),
     },
     timestamp: new Date().toISOString(),
   });

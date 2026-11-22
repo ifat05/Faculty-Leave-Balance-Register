@@ -10,15 +10,15 @@ const {
 } = require('../controllers/auth.controller');
 const { protect } = require('../middleware/auth');
 const {
-  loginLimiter,
+  accountLoginLimiter,
   forgotPasswordLimiter,
   otpVerifyLimiter,
 } = require('../middleware/rateLimiter');
 
 const router = express.Router();
 
-// Authentication & Session
-router.post('/login', loginLimiter, login);
+// Authentication & Session (protected against brute-force per account, no 15-minute IP lock)
+router.post('/login', accountLoginLimiter, login);
 router.post('/logout', logout);
 router.get('/me', protect, getMe);
 

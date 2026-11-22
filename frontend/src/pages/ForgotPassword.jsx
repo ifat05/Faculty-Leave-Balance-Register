@@ -96,7 +96,7 @@ export default function ForgotPassword() {
           <Info className="w-4 h-4 text-secondary shrink-0 mt-0.5" />
           <p>
             The backend dispatches a real, single-use 6-digit OTP to your registered inbox via Gmail SMTP. 
-            The code expires in 5 minutes and is subject to a 60-second resend cooldown.
+            The code expires in 5 minutes. If you do not see it in your primary inbox, please check your <strong>Spam</strong> or <strong>Junk</strong> folder.
           </p>
         </div>
 

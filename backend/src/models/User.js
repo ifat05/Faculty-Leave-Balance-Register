@@ -76,6 +76,7 @@ const userSchema = new mongoose.Schema(
  * Compare candidate password with stored bcrypt hash
  */
 userSchema.methods.comparePassword = async function (candidatePassword) {
+  if (!candidatePassword || !this.passwordHash) return false;
   return bcrypt.compare(candidatePassword, this.passwordHash);
 };
 

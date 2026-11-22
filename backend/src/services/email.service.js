@@ -18,10 +18,15 @@ const createTransporter = () => {
   }
 
   return nodemailer.createTransport({
-    service: 'gmail',
+    host: 'smtp.gmail.com',
+    port: 587,
+    secure: false, // Upgraded via STARTTLS with strict TLS certificate verification
     auth: {
       user: process.env.EMAIL_USER,
       pass: process.env.EMAIL_PASS,
+    },
+    tls: {
+      rejectUnauthorized: true, // Strict TLS verification enforced
     },
   });
 };
@@ -30,7 +35,7 @@ const createTransporter = () => {
  * Dispatches a password reset OTP email using real Gmail SMTP
  * @param {string} toEmail - Recipient email address
  * @param {string} otp - 6-digit plain text OTP
- * @returns {Promise<{ success: boolean, messageId?: string, error?: string }>}
+ * @returns {Promise<{ success: boolean, messageId?: string, accepted?: string[], rejected?: string[], response?: string, error?: string, message?: string }>}
  */
 const sendPasswordResetOtp = async (toEmail, otp) => {
   if (!isEmailConfigured()) {
@@ -47,7 +52,15 @@ const sendPasswordResetOtp = async (toEmail, otp) => {
   const mailOptions = {
     from: `"Faculty Leave Register" <${process.env.EMAIL_USER}>`,
     to: toEmail,
-    subject: 'Faculty Leave Register – Password Reset OTP',
+    replyTo: process.env.EMAIL_USER,
+    subject: 'Faculty Leave Register - Password Reset OTP',
+    priority: 'high',
+    headers: {
+      'X-Priority': '1',
+      'X-MSMail-Priority': 'High',
+      'Importance': 'high',
+      'X-Mailer': 'Faculty Leave Management System',
+    },
     text: `Hello,
 
 You have requested to reset your password for the Faculty Leave Balance Register portal.
@@ -95,8 +108,30 @@ Faculty Leave Balance Register Administration`,
 
   try {
     const info = await transporter.sendMail(mailOptions);
-    console.log(`\n📧 [Email Sent] OTP delivered to: ${toEmail} (Message ID: ${info.messageId})`);
-    return { success: true, messageId: info.messageId };
+    const wasAccepted = Array.isArray(info.accepted) && info.accepted.some(
+      (addr) => addr.toLowerCase() === toEmail.toLowerCase()
+    );
+
+    if (!wasAccepted) {
+      console.error(`\n❌ [SMTP Recipient Rejected] Address ${toEmail} was not accepted by SMTP. Rejected:`, info.rejected);
+      return {
+        success: false,
+        error: 'RECIPIENT_NOT_ACCEPTED',
+        message: `SMTP server did not accept recipient address: ${toEmail}`,
+        accepted: info.accepted,
+        rejected: info.rejected,
+        response: info.response,
+      };
+    }
+
+    console.log(`\n📧 [Email Sent] OTP delivered to: ${toEmail} | Message ID: ${info.messageId} | SMTP Response: ${info.response}`);
+    return {
+      success: true,
+      messageId: info.messageId,
+      accepted: info.accepted,
+      rejected: info.rejected,
+      response: info.response,
+    };
   } catch (error) {
     console.error(`\n❌ [SMTP Delivery Error] Failed to send OTP to ${toEmail}:`, error.message);
     return {
@@ -107,7 +142,25 @@ Faculty Leave Balance Register Administration`,
   }
 };
 
+/**
+ * Verifies SMTP connection to Gmail without sending an email
+ */
+const verifyEmailConfig = async () => {
+  if (!isEmailConfigured()) {
+    return { configured: false, ready: false, message: 'EMAIL_USER or EMAIL_PASS is missing in .env' };
+  }
+
+  try {
+    const transporter = createTransporter();
+    await transporter.verify();
+    return { configured: true, ready: true, message: 'Gmail SMTP server is ready to deliver messages' };
+  } catch (error) {
+    return { configured: true, ready: false, message: error.message };
+  }
+};
+
 module.exports = {
   isEmailConfigured,
+  verifyEmailConfig,
   sendPasswordResetOtp,
 };

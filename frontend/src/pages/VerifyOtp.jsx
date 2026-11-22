@@ -184,9 +184,14 @@ export default function VerifyOtp() {
 
       {/* Success Notification */}
       {successMsg && (
-        <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-          <span>{successMsg}</span>
+        <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-medium">{successMsg}</span>
+          </div>
+          <p className="text-[11px] text-emerald-700 pl-6">
+            If you do not see the email in your Primary inbox, please check your <strong>Spam</strong> or <strong>Junk</strong> folder.
+          </p>
         </div>
       )}
 
