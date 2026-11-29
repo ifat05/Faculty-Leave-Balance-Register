@@ -3,7 +3,18 @@
  * Uses credentials: 'include' for secure HTTP-only cookie session handling
  */
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+const resolveApiBaseUrl = () => {
+  if (import.meta.env.VITE_API_URL) {
+    return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
+  }
+  // If deployed on Render or any non-localhost host without explicit env var, route to production backend
+  if (typeof window !== 'undefined' && window.location.hostname.includes('onrender.com')) {
+    return 'https://faculty-leave-backend.onrender.com/api';
+  }
+  return 'http://localhost:5000/api';
+};
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 /**
  * Generic fetch wrapper handling JSON responses, errors, and HTTP-only cookies

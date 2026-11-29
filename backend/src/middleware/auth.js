@@ -10,6 +10,11 @@ const { getCookieName, getJwtSecret } = require('../services/token.service');
 const protect = async (req, res, next) => {
   try {
     if (mongoose.connection.readyState !== 1) {
+      const { connectDB } = require('../config/db');
+      await connectDB();
+    }
+
+    if (mongoose.connection.readyState !== 1) {
       return res.status(503).json({
         success: false,
         message: 'Database connection unavailable. Please try again later.',

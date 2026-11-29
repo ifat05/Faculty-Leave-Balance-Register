@@ -22,11 +22,15 @@ const generateToken = (user) => {
   );
 };
 
+const isProductionEnvironment = () => {
+  return process.env.NODE_ENV === 'production' || process.env.RENDER === 'true';
+};
+
 /**
  * Set HTTP-only authentication cookie on Express response
  */
 const setAuthCookie = (res, token) => {
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = isProductionEnvironment();
 
   res.cookie(getCookieName(), token, {
     httpOnly: true,
@@ -41,7 +45,7 @@ const setAuthCookie = (res, token) => {
  * Clear authentication cookie upon logout
  */
 const clearAuthCookie = (res) => {
-  const isProduction = process.env.NODE_ENV === 'production';
+  const isProduction = isProductionEnvironment();
 
   res.clearCookie(getCookieName(), {
     httpOnly: true,

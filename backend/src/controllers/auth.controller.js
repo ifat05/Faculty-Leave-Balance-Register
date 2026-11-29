@@ -44,7 +44,12 @@ const login = async (req, res) => {
 
     const cleanEmail = email.trim().toLowerCase();
 
-    // Check database connection readiness
+    // Check database connection readiness (attempt immediate reconnect if not ready)
+    if (mongoose.connection.readyState !== 1) {
+      const { connectDB } = require('../config/db');
+      await connectDB();
+    }
+
     if (mongoose.connection.readyState !== 1) {
       console.warn(`[Auth Diagnostic] Login aborted for ${cleanEmail}: Database not connected (readyState: ${mongoose.connection.readyState})`);
       return res.status(503).json({
