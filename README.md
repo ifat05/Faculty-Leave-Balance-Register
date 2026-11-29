@@ -58,7 +58,7 @@ faculty-leave-balance-register/
 │       ├── routes/
 │       │   ├── auth.routes.js      # /api/auth/* endpoints
 │       │   ├── health.routes.js    # /api/health endpoint
-│       │   └── user.routes.js      # /api/users endpoint (Admin-only)
+│       │   └── user.routes.js      # /api/users endpoint (Principal-only)
 │       ├── scripts/
 │       │   └── seed.js             # Idempotent database seed script for demonstration accounts
 │       ├── services/
@@ -186,15 +186,16 @@ cd backend
 npm run seed
 ```
 
-This populates MongoDB with four role demonstration accounts plus a first-login test account:
+This populates MongoDB with three role demonstration accounts plus a first-login test account:
 
 | Role | Name | Institutional Email | Seed Password | Purpose |
 | :--- | :--- | :--- | :--- | :--- |
 | **FACULTY** | Dr. Sarah Jenkins | `faculty@college.edu` | `Password@123` | Regular faculty leave applicant |
-| **ADMIN** | Robert Vance | `admin@college.edu` | `Password@123` | System administrator with account provisioning rights |
 | **HOD** | Prof. Michael Chang | `hod.cse@college.edu` | `Password@123` | Head of Department leave reviewer |
-| **PRINCIPAL** | Dr. Eleanor Davies | `principal@college.edu` | `Password@123` | Institutional head providing final approvals |
+| **PRINCIPAL** | Dr. Eleanor Davies | `principal@college.edu` | `Password@123` | Institutional head providing final approvals & user provisioning |
 | **FACULTY (New)** | Dr. James Wilson | `newfaculty@college.edu` | `Temp#Password123` | **First-login test account**: forces immediate password change |
+
+*(Note: Legacy `admin@college.edu` is also seeded with role `PRINCIPAL` to ensure backwards compatibility with previous evaluation sessions).*
 
 ---
 
@@ -230,7 +231,7 @@ npm run dev     # Starts Vite dev server on http://localhost:5173
 - `POST /api/auth/reset-password`: Validates `resetToken` hash, updates password, increments `tokenVersion` (invalidates older sessions), invalidates all outstanding OTPs for the user.
 
 ### Account Provisioning (`/api/users`)
-- `POST /api/users`: **Admin-only**; creates new user account, validates fields, ensures unique employee ID and email, generates secure temporary password, hashes it, sets `mustChangePassword: true`, and returns the temporary password once to the admin.
+- `POST /api/users`: **Principal-only**; creates new user account, validates fields, ensures unique employee ID and email, generates secure temporary password, hashes it, sets `mustChangePassword: true`, and returns the temporary password once to the principal.
 
 ---
 
@@ -239,9 +240,9 @@ npm run dev     # Starts Vite dev server on http://localhost:5173
 | Route | Minimum Required Role | Behavior for Unauthorized Users |
 | :--- | :--- | :--- |
 | `/login` | Public | Authenticated users can browse or sign in |
-| `/create-account` | `ADMIN` only | Redirects non-admins to their designated dashboard |
+| `/create-account` | `PRINCIPAL` only | Redirects non-principals to their designated dashboard |
 | `/change-password` | Authenticated | Mandatory for users with `mustChangePassword: true` |
 | `/dashboard/faculty` | `FACULTY` | Redirects other roles to their specific dashboard |
-| `/dashboard/admin` | `ADMIN` | Redirects non-admins |
+| `/dashboard/admin` | Redirect | Automatically redirects to `/dashboard/principal` |
 | `/dashboard/hod` | `HOD` | Redirects non-HODs |
 | `/dashboard/principal` | `PRINCIPAL` | Redirects non-principals |

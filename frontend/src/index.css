@@ -1,14 +1,29 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #142B4A;
-  --color-primary-hover: #0d1e35;
-  --color-secondary: #244C70;
-  --color-secondary-hover: #1b3a56;
-  --color-portal-bg: #F4F6F9;
-  --color-success: #16A36A;
-  --color-warning: #D99A32;
-  --color-error: #DC4545;
+  --color-navy: #0f2b48;
+  --color-navy-dark: #0a1f34;
+  --color-navy-light: #1b3d63;
+  --color-teal: #0d9488;
+  --color-teal-dark: #0f766e;
+  --color-teal-light: #14b8a6;
+  --color-page-bg: #f3f4f6;
+  --color-card-bg: #ffffff;
+  --color-text-main: #374151;
+  --color-text-muted: #6b7280;
+  --color-status-approved: #16a34a;
+  --color-status-rejected: #dc2626;
+  --color-status-pending: #ea580c;
+
+  /* Backward-compatible aliases */
+  --color-primary: #0f2b48;
+  --color-primary-hover: #0a1f34;
+  --color-secondary: #0d9488;
+  --color-secondary-hover: #0f766e;
+  --color-portal-bg: #f3f4f6;
+  --color-success: #16a34a;
+  --color-warning: #ea580c;
+  --color-error: #dc2626;
 }
 
 :root {
@@ -19,7 +34,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: var(--color-portal-bg);
-  color: #1e293b;
+  background-color: var(--color-page-bg);
+  color: var(--color-text-main);
   -webkit-font-smoothing: antialiased;
 }

@@ -5,12 +5,10 @@ import { GraduationCap } from 'lucide-react';
 
 export const getRoleDashboard = (role) => {
   switch (role) {
-    case 'ADMIN':
-      return '/dashboard/admin';
-    case 'HOD':
-      return '/dashboard/hod';
     case 'PRINCIPAL':
       return '/dashboard/principal';
+    case 'HOD':
+      return '/dashboard/hod';
     case 'FACULTY':
     default:
       return '/dashboard/faculty';

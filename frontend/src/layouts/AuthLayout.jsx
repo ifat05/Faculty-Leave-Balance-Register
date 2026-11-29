@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { GraduationCap, ShieldCheck, Activity } from 'lucide-react';
+import { GraduationCap, ShieldCheck } from 'lucide-react';
 
 export default function AuthLayout({ children, subtitle, title }) {
   return (
@@ -55,14 +55,6 @@ export default function AuthLayout({ children, subtitle, title }) {
           </span>
           <span className="text-slate-300">•</span>
           <span className="text-slate-500">Authorized Personnel Only</span>
-          <span className="text-slate-300">•</span>
-          <Link 
-            to="/foundation-status" 
-            className="inline-flex items-center gap-1 text-secondary hover:text-primary transition-colors underline font-medium"
-          >
-            <Activity className="w-3.5 h-3.5" />
-            Phase 0 Foundation Status
-          </Link>
         </div>
         <p className="text-[11px] text-slate-400">
           © {new Date().getFullYear()} College Administration & Faculty Affairs. All rights reserved.

@@ -79,12 +79,11 @@ async function runFinalVerification() {
   await mongoose.connect(process.env.MONGODB_URI);
 
   // -------------------------------------------------------------
-  // AREA 1: All Four Roles Login & Assignment
+  // AREA 1: All Three Roles Login & Assignment
   // -------------------------------------------------------------
-  console.log('🔹 AREA 1: All Four Roles Login & Role Assignment');
+  console.log('🔹 AREA 1: All Three Roles Login & Role Assignment');
   const roles = [
     { email: 'faculty@college.edu', role: 'FACULTY' },
-    { email: 'admin@college.edu', role: 'ADMIN' },
     { email: 'hod.cse@college.edu', role: 'HOD' },
     { email: 'principal@college.edu', role: 'PRINCIPAL' },
   ];
@@ -97,6 +96,13 @@ async function runFinalVerification() {
     assert('Roles', `${r.role} login succeeds with HTTP 200`, res.status === 200, `Got ${res.status}`);
     assert('Roles', `${r.role} payload has correct role '${r.role}'`, res.data?.user?.role === r.role, JSON.stringify(res.data));
   }
+
+  // Also check admin@college.edu resolves to PRINCIPAL (migrated account)
+  const legacyAdminRes = await request('/api/auth/login', 'POST', {
+    email: 'admin@college.edu',
+    password: 'Password@123',
+  });
+  assert('Roles', "admin@college.edu logs in with role 'PRINCIPAL'", legacyAdminRes.status === 200 && legacyAdminRes.data?.user?.role === 'PRINCIPAL', JSON.stringify(legacyAdminRes.data));
 
   // -------------------------------------------------------------
   // AREA 2: Account Security
@@ -136,20 +142,20 @@ async function runFinalVerification() {
   assert('Security', 'passwordHash is excluded from JSON serialization', facultyDoc.toJSON().passwordHash === undefined);
 
   // -------------------------------------------------------------
-  // AREA 3: New Faculty Registration & Lifecycle
+  // AREA 3: Principal Provisions Faculty Account & Lifecycle
   // -------------------------------------------------------------
-  console.log('\n🔹 AREA 3: New Faculty Registration & Lifecycle');
-  // Log in as Admin
-  const adminLogin = await request('/api/auth/login', 'POST', {
-    email: 'admin@college.edu',
+  console.log('\n🔹 AREA 3: Principal Provisions Faculty Account & Lifecycle');
+  // Log in as Principal
+  const principalLogin = await request('/api/auth/login', 'POST', {
+    email: 'principal@college.edu',
     password: 'Password@123',
   });
-  const adminCookie = extractCookie(adminLogin.cookies);
+  const principalCookie = extractCookie(principalLogin.cookies);
 
   const testEmpId = `EMP-TEST-${Date.now().toString().slice(-4)}`;
   const testEmail = `testfaculty.${Date.now().toString().slice(-4)}@college.edu`;
 
-  // 3.1 Admin creates faculty account
+  // 3.1 Principal creates faculty account
   const createRes = await request('/api/users', 'POST', {
     name: 'Dr. Automated Verification',
     employeeId: testEmpId,
@@ -157,33 +163,44 @@ async function runFinalVerification() {
     department: 'Computer Science & Engineering',
     designation: 'Assistant Professor',
     role: 'FACULTY',
-  }, adminCookie);
+  }, principalCookie);
 
-  assert('Registration', 'Admin creates faculty account successfully (201)', createRes.status === 201, `Got ${createRes.status}`);
+  assert('Registration', 'Principal creates faculty account successfully (201)', createRes.status === 201, `Got ${createRes.status}`);
   const tempPassword = createRes.data?.temporaryPassword;
   assert('Registration', 'Temporary password generated securely', Boolean(tempPassword) && tempPassword.length >= 8);
 
-  // 3.2 Duplicate Employee ID rejected
+  // 3.2 ADMIN role creation strictly rejected with 400
+  const adminRoleCreate = await request('/api/users', 'POST', {
+    name: 'Disallowed Admin',
+    employeeId: `EMP-ADMIN-${Date.now().toString().slice(-4)}`,
+    email: `disallowed.${Date.now()}@college.edu`,
+    department: 'Administration',
+    designation: 'Officer',
+    role: 'ADMIN',
+  }, principalCookie);
+  assert('Registration', 'Creating user with removed ADMIN role rejected with 400', adminRoleCreate.status === 400, `Got ${adminRoleCreate.status}`);
+
+  // 3.3 Duplicate Employee ID rejected
   const dupEmp = await request('/api/users', 'POST', {
     name: 'Duplicate Emp User',
     employeeId: testEmpId,
     email: `other.${Date.now()}@college.edu`,
     department: 'CSE',
     designation: 'Professor',
-  }, adminCookie);
+  }, principalCookie);
   assert('Registration', 'Duplicate employee ID rejected with 400', dupEmp.status === 400, `Got ${dupEmp.status}`);
 
-  // 3.3 Duplicate Email rejected
+  // 3.4 Duplicate Email rejected
   const dupEmail = await request('/api/users', 'POST', {
     name: 'Duplicate Email User',
     employeeId: `EMP-DIFF-${Date.now().toString().slice(-4)}`,
     email: testEmail,
     department: 'CSE',
     designation: 'Professor',
-  }, adminCookie);
+  }, principalCookie);
   assert('Registration', 'Duplicate email rejected with 400', dupEmail.status === 400, `Got ${dupEmail.status}`);
 
-  // 3.4 Non-admin blocked from creating accounts
+  // 3.5 Faculty blocked from creating accounts (403)
   const facLogin = await request('/api/auth/login', 'POST', { email: 'faculty@college.edu', password: 'Password@123' });
   const facCookie = extractCookie(facLogin.cookies);
   const unauthCreate = await request('/api/users', 'POST', {
@@ -193,7 +210,19 @@ async function runFinalVerification() {
     department: 'CSE',
     designation: 'Professor',
   }, facCookie);
-  assert('Registration', 'Non-admin blocked with 403', unauthCreate.status === 403, `Got ${unauthCreate.status}`);
+  assert('Registration', 'Faculty blocked with 403', unauthCreate.status === 403, `Got ${unauthCreate.status}`);
+
+  // 3.6 HOD blocked from creating accounts (403)
+  const hodLogin = await request('/api/auth/login', 'POST', { email: 'hod.cse@college.edu', password: 'Password@123' });
+  const hodCookie = extractCookie(hodLogin.cookies);
+  const hodUnauthCreate = await request('/api/users', 'POST', {
+    name: 'Rogue Faculty HOD',
+    employeeId: 'EMP-ROGUE-HOD',
+    email: 'roguehod@college.edu',
+    department: 'CSE',
+    designation: 'Professor',
+  }, hodCookie);
+  assert('Registration', 'HOD blocked with 403', hodUnauthCreate.status === 403, `Got ${hodUnauthCreate.status}`);
 
   // 3.5 First login forces password change
   const firstLoginRes = await request('/api/auth/login', 'POST', {

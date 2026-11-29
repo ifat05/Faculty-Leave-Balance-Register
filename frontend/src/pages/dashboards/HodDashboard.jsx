@@ -1,53 +1,447 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import DashboardShell from '../../layouts/DashboardShell';
-import { CheckSquare, Users, BarChart3 } from 'lucide-react';
+import { useAuth } from '../../context/AuthContext';
+import { 
+  getPendingHodApplicationsApi, 
+  hodReviewApplicationApi 
+} from '../../services/api';
+import { 
+  Users, 
+  Calendar, 
+  Clock, 
+  CheckCircle2, 
+  AlertCircle, 
+  X, 
+  Send,
+  Eye,
+  CalendarX2,
+  CheckSquare
+} from 'lucide-react';
 
 export default function HodDashboard() {
+  const { user } = useAuth();
+  const [pendingApps, setPendingApps] = useState([]);
+  const [totalPending, setTotalPending] = useState(0);
+  const [loading, setLoading] = useState(true);
+
+  // Quick Review Modal State
+  const [selectedApp, setSelectedApp] = useState(null);
+  const [decision, setDecision] = useState('APPROVED');
+  const [remarks, setRemarks] = useState('');
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
+  const [successMsg, setSuccessMsg] = useState(null);
+
+  useEffect(() => {
+    fetchPendingRequests();
+  }, []);
+
+  const fetchPendingRequests = async () => {
+    setLoading(true);
+    try {
+      const res = await getPendingHodApplicationsApi({ page: 1, limit: 5 });
+      if (res.success) {
+        setPendingApps(res.applications || []);
+        setTotalPending(res.total || 0);
+      }
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleOpenReview = (app, initialDecision = 'APPROVED') => {
+    setSelectedApp(app);
+    setDecision(initialDecision);
+    setRemarks('');
+    setReviewError(null);
+  };
+
+  const handleReviewSubmit = async (e) => {
+    e.preventDefault();
+    setReviewError(null);
+
+    const action = decision === 'APPROVED' ? 'APPROVE' : 'REJECT';
+
+    if (action === 'REJECT' && !remarks.trim()) {
+      setReviewError('Please provide a reason/remarks when rejecting a leave request.');
+      return;
+    }
+
+    setReviewLoading(true);
+
+    try {
+      const res = await hodReviewApplicationApi(selectedApp.applicationId, {
+        decision: action === 'APPROVE' ? 'APPROVED' : 'REJECTED',
+        action,
+        remarks: remarks.trim() || undefined,
+      });
+
+      if (res.success) {
+        setSuccessMsg(`Leave request ${selectedApp.applicationId} ${action === 'APPROVE' ? 'approved and forwarded to Principal' : 'rejected'}.`);
+        setSelectedApp(null);
+        fetchPendingRequests();
+        setTimeout(() => setSuccessMsg(null), 4000);
+      } else {
+        setReviewError(res.message || 'Could not process review.');
+      }
+    } catch (err) {
+      setReviewError(err.message || 'Error processing request.');
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
+  const formatCategory = (cat) => {
+    switch (cat) {
+      case 'CASUAL': return 'Casual Leave';
+      case 'DUTY': return 'Duty Leave';
+      case 'COMMUTED': return 'Commuted Leave';
+      case 'EARNED': return 'Earned Leave';
+      case 'COMPENSATORY': return 'Compensatory Leave';
+      case 'LOP': return 'Loss of Pay';
+      default: return cat || 'Leave';
+    }
+  };
+
   return (
-    <DashboardShell
-      roleTitle="Head of Department (HOD) Portal"
-      roleBadgeColor="bg-amber-100 text-amber-800 border border-amber-300"
-    >
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="p-3 bg-amber-50 text-amber-600 w-fit rounded-xl mb-4">
-            <CheckSquare className="w-6 h-6" />
+    <DashboardShell>
+      <div className="space-y-6">
+        {/* Success Alert */}
+        {successMsg && (
+          <div className="p-3.5 bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl text-xs flex items-center gap-2">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span>{successMsg}</span>
           </div>
-          <h2 className="text-base font-bold text-slate-800">Pending Department Approvals</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Review and recommend leave requests submitted by department faculty members.
-          </p>
-          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-medium text-slate-400">
-            Status: Foundation Ready (Phase 4)
+        )}
+
+        {/* TOP SECTION: Two cards side by side (matches layout) */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {/* LEFT CARD: Profile */}
+          <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6 flex flex-col justify-between">
+            <div>
+              <h2 className="text-base font-bold text-[#0f2b48] border-b border-gray-100 pb-3 mb-4">
+                Profile
+              </h2>
+              <div className="divide-y divide-gray-100 text-sm">
+                <div className="py-2.5 grid grid-cols-3">
+                  <span className="text-gray-500 font-medium">Staff Id</span>
+                  <span className="col-span-2 text-gray-800 font-semibold">{user?.employeeId || '—'}</span>
+                </div>
+                <div className="py-2.5 grid grid-cols-3">
+                  <span className="text-gray-500 font-medium">Name</span>
+                  <span className="col-span-2 text-gray-800 font-semibold">{user?.name || '—'}</span>
+                </div>
+                <div className="py-2.5 grid grid-cols-3">
+                  <span className="text-gray-500 font-medium">Department</span>
+                  <span className="col-span-2 text-gray-800 font-medium">{user?.department || '—'}</span>
+                </div>
+                <div className="py-2.5 grid grid-cols-3">
+                  <span className="text-gray-500 font-medium">Role / Title</span>
+                  <span className="col-span-2 text-gray-800 font-medium">Head of Department (HOD)</span>
+                </div>
+                <div className="py-2.5 grid grid-cols-3">
+                  <span className="text-gray-500 font-medium">Email ID</span>
+                  <span className="col-span-2 text-gray-800 font-medium">{user?.email || '—'}</span>
+                </div>
+              </div>
+            </div>
+            <div className="pt-3 mt-2 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+              <span>Department: <strong className="text-gray-700">{user?.department}</strong></span>
+              <Link to="/profile" className="text-[#0d9488] font-semibold hover:underline">
+                View My Profile →
+              </Link>
+            </div>
+          </div>
+
+          {/* RIGHT CARD: Department Overview */}
+          <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6 flex flex-col justify-between">
+            <div>
+              <div className="flex items-center justify-between border-b border-gray-100 pb-3 mb-4">
+                <h2 className="text-base font-bold text-[#0f2b48]">
+                  Department Overview
+                </h2>
+                <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-[#0f2b48] border border-blue-200">
+                  {user?.department}
+                </span>
+              </div>
+
+              <div className="space-y-2.5 text-xs">
+                <div className="flex items-center justify-between p-3 rounded-lg bg-orange-50/60 border border-orange-200">
+                  <div>
+                    <span className="font-bold text-gray-800 block">Leave Requests Waiting for Review</span>
+                    <span className="text-gray-500 text-[11px]">Requests submitted by your department faculty</span>
+                  </div>
+                  <Link
+                    to="/leave/hod-approvals"
+                    className="px-3 py-1 bg-[#ea580c] hover:bg-[#c2410c] text-white font-bold rounded-lg shadow-2xs text-xs"
+                  >
+                    {totalPending} Waiting
+                  </Link>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 border border-gray-200">
+                  <span className="font-medium text-gray-700">Department Leave Balances</span>
+                  <Link to="/leave-balances" className="text-[#0d9488] font-semibold hover:underline">
+                    View Balances →
+                  </Link>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 border border-gray-200">
+                  <span className="font-medium text-gray-700">Department Faculty Roster</span>
+                  <Link to="/faculty-directory" className="text-[#0d9488] font-semibold hover:underline">
+                    View Faculty →
+                  </Link>
+                </div>
+
+                <div className="flex items-center justify-between p-2.5 rounded-lg bg-gray-50 border border-gray-200">
+                  <span className="font-medium text-gray-700">Unapplied Absences</span>
+                  <Link to="/absences/department" className="text-[#0d9488] font-semibold hover:underline">
+                    Check Absences →
+                  </Link>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-3 mt-3 border-t border-gray-100 flex items-center justify-between text-xs text-gray-500">
+              <span>HOD approves requests and forwards to Principal for final approval.</span>
+              <Link to="/leave/hod-approvals" className="text-[#0d9488] font-semibold hover:underline">
+                Open Approval Desk →
+              </Link>
+            </div>
           </div>
         </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="p-3 bg-slate-100 text-slate-600 w-fit rounded-xl mb-4">
-            <Users className="w-6 h-6" />
+        {/* BOTTOM SECTION: Requests Waiting for HOD Review Table */}
+        <div className="bg-white rounded-xl shadow-xs border border-gray-200 p-6">
+          <div className="flex items-center justify-between border-b border-gray-100 pb-4 mb-4">
+            <div>
+              <h2 className="text-base font-bold text-[#0f2b48]">
+                Leave Requests Waiting for Your Review ({totalPending})
+              </h2>
+              <p className="text-xs text-gray-500 mt-0.5">
+                Review and approve or reject leave requests from faculty members in your department.
+              </p>
+            </div>
+            <Link
+              to="/leave/hod-approvals"
+              className="text-xs font-semibold text-[#0d9488] hover:text-[#0f766e] flex items-center gap-1"
+            >
+              <span>View All Department Requests</span>
+              <span>→</span>
+            </Link>
           </div>
-          <h2 className="text-base font-bold text-slate-800">Department Faculty Roster</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            View active leave balances and availability across the department roster.
-          </p>
-          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-medium text-slate-400">
-            Status: Foundation Ready
-          </div>
-        </div>
 
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
-          <div className="p-3 bg-slate-100 text-slate-600 w-fit rounded-xl mb-4">
-            <BarChart3 className="w-6 h-6" />
-          </div>
-          <h2 className="text-base font-bold text-slate-800">Absence Analytics</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Departmental absence tracking, repeated absence alerts, and reports.
-          </p>
-          <div className="mt-4 pt-3 border-t border-slate-100 text-[11px] font-medium text-slate-400">
-            Status: Foundation Ready
-          </div>
+          {loading ? (
+            <div className="py-12 text-center text-xs text-gray-400">Loading pending requests...</div>
+          ) : pendingApps.length === 0 ? (
+            <div className="py-12 text-center text-gray-500 text-xs">
+              <CheckCircle2 className="w-8 h-8 text-emerald-500 mx-auto mb-2" />
+              <p className="font-semibold text-gray-700 mb-1">All caught up!</p>
+              <p className="text-gray-400">No leave requests are currently waiting for your review.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr className="border-b border-gray-200 text-gray-600 bg-gray-50/50">
+                    <th className="py-3 px-3 font-semibold">Request #</th>
+                    <th className="py-3 px-3 font-semibold">Faculty Name</th>
+                    <th className="py-3 px-3 font-semibold">Leave Type</th>
+                    <th className="py-3 px-3 font-semibold">Dates</th>
+                    <th className="py-3 px-3 font-semibold text-center">Days</th>
+                    <th className="py-3 px-3 font-semibold text-center">Work Adjusted</th>
+                    <th className="py-3 px-3 font-semibold text-center">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
+                  {pendingApps.map((app) => (
+                    <tr key={app._id} className="hover:bg-gray-50/80 transition-colors">
+                      <td className="py-3 px-3 font-mono font-bold text-gray-800">
+                        {app.applicationId}
+                      </td>
+                      <td className="py-3 px-3 font-semibold text-gray-800">
+                        {app.user?.name || app.userName || 'Faculty'}
+                        <span className="block text-[11px] text-gray-400 font-normal">
+                          {app.user?.employeeId || app.employeeId}
+                        </span>
+                      </td>
+                      <td className="py-3 px-3 text-gray-800">
+                        {formatCategory(app.category)}
+                      </td>
+                      <td className="py-3 px-3 text-gray-700 whitespace-nowrap">
+                        {new Date(app.startDate).toLocaleDateString('en-IN')} &rarr; {new Date(app.endDate).toLocaleDateString('en-IN')}
+                      </td>
+                      <td className="py-3 px-3 text-center font-bold text-gray-800">
+                        {app.days}
+                      </td>
+                      <td className="py-3 px-3 text-center text-gray-600">
+                        {app.classesToAdjust || 0} classes
+                      </td>
+                      <td className="py-3 px-3 text-center">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReview(app)}
+                          className="px-3 py-1.5 bg-[#0d9488] hover:bg-[#0f766e] text-white text-xs font-semibold rounded-lg shadow-2xs transition-colors cursor-pointer"
+                        >
+                          Review
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       </div>
+
+      {/* REVIEW MODAL */}
+      {selectedApp && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-lg max-w-lg w-full p-6 relative">
+            <button
+              onClick={() => setSelectedApp(null)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-gray-600 cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <h3 className="text-base font-bold text-[#0f2b48] mb-4">
+              Review Leave Request: {selectedApp.applicationId}
+            </h3>
+
+            {reviewError && (
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 text-red-700 text-xs rounded-lg">
+                {reviewError}
+              </div>
+            )}
+
+            <div className="space-y-3 text-xs text-gray-700 divide-y divide-gray-100 max-h-[60vh] overflow-y-auto pr-1">
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <div>
+                  <span className="text-gray-400 block font-medium">Faculty Name</span>
+                  <span className="font-semibold text-gray-800">{selectedApp.user?.name || selectedApp.userName}</span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block font-medium">Leave Type & Days</span>
+                  <span className="font-semibold text-gray-800">
+                    {formatCategory(selectedApp.category)} ({selectedApp.days} Days)
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-2">
+                <div>
+                  <span className="text-gray-400 block font-medium">From Date</span>
+                  <span className="font-semibold text-gray-800">
+                    {new Date(selectedApp.startDate).toLocaleDateString('en-IN')}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-gray-400 block font-medium">To Date</span>
+                  <span className="font-semibold text-gray-800">
+                    {new Date(selectedApp.endDate).toLocaleDateString('en-IN')}
+                  </span>
+                </div>
+              </div>
+
+              <div className="pt-2">
+                <span className="text-gray-400 block font-medium">Reason</span>
+                <p className="mt-1 p-2 bg-gray-50 rounded border border-gray-200 text-gray-800">
+                  {selectedApp.reason || 'None provided'}
+                </p>
+              </div>
+
+              {selectedApp.workAdjustments && selectedApp.workAdjustments.length > 0 && (
+                <div className="pt-2">
+                  <span className="text-gray-400 block font-medium mb-1">Work Adjustments</span>
+                  <div className="space-y-1">
+                    {selectedApp.workAdjustments.map((w, i) => (
+                      <div key={i} className="p-2 bg-gray-50 rounded border border-gray-200 flex justify-between text-[11px]">
+                        <span><strong>{w.classDetails}</strong> on {w.date ? new Date(w.date).toLocaleDateString('en-IN') : '—'}</span>
+                        <span>Substitute: <strong>{w.adjustedWith}</strong></span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <form onSubmit={handleReviewSubmit} className="mt-5 space-y-4 pt-3 border-t border-gray-100">
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                  Your Decision <span className="text-red-500">*</span>
+                </label>
+                <div className="grid grid-cols-2 gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDecision('APPROVED')}
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      decision === 'APPROVED'
+                        ? 'bg-emerald-50 border-emerald-500 text-emerald-800 ring-1 ring-emerald-500'
+                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                    <span>Approve</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setDecision('REJECTED')}
+                    className={`py-2 px-3 rounded-lg border text-xs font-semibold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      decision === 'REJECTED'
+                        ? 'bg-red-50 border-red-500 text-red-800 ring-1 ring-red-500'
+                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-50'
+                    }`}
+                  >
+                    <X className="w-4 h-4 text-red-600" />
+                    <span>Reject</span>
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-gray-700 mb-1">
+                  HOD Remarks / Notes {decision === 'REJECTED' && <span className="text-red-500">*</span>}
+                </label>
+                <textarea
+                  rows="2"
+                  value={remarks}
+                  onChange={(e) => setRemarks(e.target.value)}
+                  placeholder={decision === 'REJECTED' ? 'Please mention the reason for rejection...' : 'Optional approval remarks for Principal...'}
+                  className="w-full bg-white border border-gray-300 rounded-lg p-2 text-xs text-gray-800 focus:outline-hidden focus:border-[#0d9488]"
+                  required={decision === 'REJECTED'}
+                />
+              </div>
+
+              <div className="flex items-center justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedApp(null)}
+                  disabled={reviewLoading}
+                  className="px-3.5 py-2 border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs font-semibold rounded-lg"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={reviewLoading}
+                  className={`px-4 py-2 text-white text-xs font-semibold rounded-lg shadow-xs transition-colors ${
+                    decision === 'APPROVED'
+                      ? 'bg-[#0d9488] hover:bg-[#0f766e]'
+                      : 'bg-[#dc2626] hover:bg-[#b91c1c]'
+                  }`}
+                >
+                  {reviewLoading ? 'Submitting...' : decision === 'APPROVED' ? 'Approve and Forward' : 'Reject Request'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </DashboardShell>
   );
 }

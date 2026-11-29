@@ -4,6 +4,10 @@ const cookieParser = require('cookie-parser');
 const healthRoutes = require('./routes/health.routes');
 const authRoutes = require('./routes/auth.routes');
 const userRoutes = require('./routes/user.routes');
+const leavePolicyRoutes = require('./routes/leavePolicy.routes');
+const leaveBalanceRoutes = require('./routes/leaveBalance.routes');
+const leaveApplicationRoutes = require('./routes/leaveApplication.routes');
+const absenceRoutes = require('./routes/absence.routes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorHandler');
 
 const app = express();
@@ -43,6 +47,10 @@ app.use(express.urlencoded({ extended: true }));
 app.use('/api', healthRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/leave-policy', leavePolicyRoutes);
+app.use('/api/leave-balances', leaveBalanceRoutes);
+app.use('/api/leave-applications', leaveApplicationRoutes);
+app.use('/api/absences', absenceRoutes);
 
 // Root greeting / fallback
 app.get('/', (req, res) => {

@@ -106,17 +106,16 @@ export default function Login() {
       title="Welcome Back"
       subtitle="Please enter your institutional credentials to access your portal."
     >
-      {/* Demonstration Banner */}
+      {/* Quick Role Selection */}
       <div className="mb-6 p-4 rounded-xl bg-slate-50 border border-slate-200">
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-semibold uppercase tracking-wider text-secondary flex items-center gap-1.5">
             <Sparkles className="w-3.5 h-3.5 text-secondary" />
-            Quick-Fill Demonstration Accounts
+            Institutional Accounts Quick Access
           </span>
-          <span className="text-[11px] text-slate-400 font-mono">Real Auth API</span>
         </div>
         <p className="text-xs text-slate-500 mb-3">
-          Click any role below to prefill credentials and authenticate via the backend:
+          Select an institutional role to populate credentials for login:
         </p>
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           {DEMO_ACCOUNTS.map((acc) => (
@@ -254,14 +253,14 @@ export default function Login() {
         <button
           type="submit"
           disabled={isLoading}
-          className="w-full mt-2 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
+          className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
         >
           {isLoading ? (
             <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
           ) : (
             <>
               <LogIn className="w-4 h-4" />
-              Sign In to Portal
+              Sign In
             </>
           )}
         </button>
@@ -279,13 +278,13 @@ export default function Login() {
           </Link>
         </div>
         <div className="pt-2 border-t border-slate-50">
-          <span className="text-slate-400">System Administrator access: </span>
+          <span className="text-slate-400">Institutional Administration: </span>
           <Link
             to="/create-account"
             className="inline-flex items-center gap-1 text-secondary hover:text-primary font-semibold transition-colors ml-1"
           >
             <UserPlus className="w-3.5 h-3.5" />
-            Register Faculty Account (Admin Only)
+            Register Faculty Account (Principal Only)
           </Link>
         </div>
       </div>

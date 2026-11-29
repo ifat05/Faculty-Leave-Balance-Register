@@ -111,7 +111,7 @@ export default function ChangePassword() {
             First Login Requirement (FR-13)
           </p>
           <p className="text-amber-800">
-            You are logging in with a temporary password issued by the Administrator. 
+            You are logging in with a temporary password issued by the Principal. 
             You must establish a secure permanent password before portal access can be granted.
           </p>
         </div>
@@ -171,7 +171,7 @@ export default function ChangePassword() {
                 name="temporaryPassword"
                 value={formData.temporaryPassword}
                 onChange={handleChange}
-                placeholder="Enter temporary password provided by Administrator"
+                placeholder="Enter temporary password provided by Principal"
                 disabled={isSubmitting}
                 className={`w-full pl-9 pr-10 py-2.5 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
                   errors.temporaryPassword
@@ -344,12 +344,12 @@ export default function ChangePassword() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full mt-2 py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
+            className="w-full mt-2 py-2.5 px-4 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? (
               <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
             ) : (
-              'Save Permanent Password & Access Dashboard'
+              'Save New Password'
             )}
           </button>
         </form>

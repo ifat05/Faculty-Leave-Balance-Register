@@ -1,72 +1,58 @@
 /**
- * Demonstration accounts and institutional metadata
- * For demonstration and local evaluation purposes.
+ * Institutional demonstration accounts and metadata
+ * Provides quick login shortcuts for institutional evaluation.
  */
 
 export const DEMO_ACCOUNTS = [
   {
     role: 'Faculty',
     roleCode: 'FACULTY',
-    name: 'Dr. Sarah Jenkins',
-    email: 'faculty@college.edu',
+    name: 'Dr. Bhushan Dhareppanavar',
+    email: 'bhushan@college.edu',
     password: 'Password@123',
     department: 'Computer Science & Engineering',
-    designation: 'Associate Professor',
-    employeeId: 'EMP-1001',
+    designation: 'Assistant Professor',
+    employeeId: '9045034',
     mustChangePassword: false,
-    description: 'Standard faculty account for submitting leaves',
-  },
-  {
-    role: 'Administrator',
-    roleCode: 'ADMIN',
-    name: 'Robert Vance',
-    email: 'admin@college.edu',
-    password: 'Password@123',
-    department: 'Administrative Office',
-    designation: 'System Administrator',
-    employeeId: 'EMP-1002',
-    mustChangePassword: false,
-    description: 'Administrator account for provisioning users and configuring system',
+    description: 'Faculty member for self-service leave applications',
   },
   {
     role: 'Head of Department',
     roleCode: 'HOD',
-    name: 'Prof. Michael Chang',
+    name: 'Prof. Rajesh Sharma',
     email: 'hod.cse@college.edu',
     password: 'Password@123',
     department: 'Computer Science & Engineering',
-    designation: 'Head of Department',
-    employeeId: 'EMP-1003',
+    designation: 'Professor & HOD',
+    employeeId: '9045010',
     mustChangePassword: false,
-    description: 'First-level leave reviewer and department supervisor',
+    description: 'Department head for leave approvals and faculty leave applications',
   },
   {
     role: 'Principal',
     roleCode: 'PRINCIPAL',
-    name: 'Dr. Eleanor Davies',
+    name: 'Dr. Ramesh Kulkarni',
     email: 'principal@college.edu',
     password: 'Password@123',
-    department: 'Executive Administration',
-    designation: 'Principal',
-    employeeId: 'EMP-1004',
+    department: 'Administrative Office',
+    designation: 'Principal & Professor',
+    employeeId: '9045001',
     mustChangePassword: false,
-    description: 'Institutional head providing final leave approvals',
-  },
-  {
-    role: 'First-Login Test',
-    roleCode: 'FACULTY',
-    name: 'Dr. James Wilson (New Faculty)',
-    email: 'newfaculty@college.edu',
-    password: 'Temp#Password123',
-    department: 'Electronics & Communication Engineering',
-    designation: 'Assistant Professor',
-    employeeId: 'EMP-1005',
-    mustChangePassword: true,
-    description: 'Tests forced password change on first login',
+    description: 'Institutional head providing final executive approvals & leave balance supervision',
   },
 ];
 
-export const EXISTING_EMPLOYEE_IDS = ['EMP-1001', 'EMP-1002', 'EMP-1003', 'EMP-1004', 'EMP-1005'];
+export const EXISTING_EMPLOYEE_IDS = [
+  '9045001',
+  '9045010',
+  '9045020',
+  '9045030',
+  '9045034',
+  '9045040',
+  '9045050',
+  '9045060',
+  '9045070',
+];
 
 export const DEPARTMENTS = [
   'Computer Science & Engineering',
@@ -86,12 +72,10 @@ export const DESIGNATIONS = [
   'Lecturer',
   'Head of Department',
   'Principal',
-  'System Administrator',
 ];
 
 export const ROLES = [
   { label: 'Faculty', value: 'FACULTY' },
-  { label: 'Administrator', value: 'ADMIN' },
   { label: 'Head of Department', value: 'HOD' },
   { label: 'Principal', value: 'PRINCIPAL' },
 ];

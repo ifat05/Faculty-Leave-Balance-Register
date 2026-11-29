@@ -5,6 +5,7 @@ dotenv.config();
 
 const app = require('./app');
 const { connectDB } = require('./config/db');
+const { startScheduler, stopScheduler } = require('./jobs/reminderScheduler');
 
 const PORT = process.env.PORT || 5000;
 
@@ -21,11 +22,15 @@ const startServer = async () => {
     console.log(`🌍 Environment:    ${process.env.NODE_ENV || 'development'}`);
     console.log(`✉️  Email Service:  Gmail SMTP (${process.env.EMAIL_USER ? 'Configured' : 'Not Configured'})`);
     console.log(`=================================================\n`);
+
+    // Start Phase 5 background reminder scheduler and reconciliation worker
+    startScheduler();
   });
 
   // Graceful shutdown handling
   const shutdown = () => {
     console.log('\n🛑 Shutting down server gracefully...');
+    stopScheduler();
     server.close(() => {
       console.log('✅ Server terminated.');
       process.exit(0);

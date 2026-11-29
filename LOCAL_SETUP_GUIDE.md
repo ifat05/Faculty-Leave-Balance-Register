@@ -276,20 +276,21 @@ Log in with each of the seeded demo accounts:
 | Role | Email | Password | Expected Dashboard |
 | :--- | :--- | :--- | :--- |
 | **Faculty** | `faculty@college.edu` | `Password@123` | Faculty Dashboard (`/dashboard/faculty`) |
-| **Admin** | `admin@college.edu` | `Password@123` | Admin Dashboard (`/dashboard/admin`) |
 | **HOD** | `hod.cse@college.edu` | `Password@123` | HOD Dashboard (`/dashboard/hod`) |
 | **Principal** | `principal@college.edu` | `Password@123` | Principal Dashboard (`/dashboard/principal`) |
+
+*(Note: Legacy `admin@college.edu` credentials now also log in as **Principal**).*
 
 ### 3. Session Persistence & Logout
 - [ ] Log in as Faculty.
 - [ ] Press `F5` / Refresh the browser page. Confirm you remain logged in on the dashboard.
 - [ ] Click the user avatar menu and select **Sign Out**. Confirm you are redirected to `/login` and accessing `/dashboard/faculty` directly redirects back to login.
 
-### 4. Admin Creates Faculty Account
-- [ ] Log in as `admin@college.edu`.
-- [ ] Click **Create Account** in the sidebar or navigation.
+### 4. Principal Creates Faculty Account
+- [ ] Log in as `principal@college.edu` (or `admin@college.edu`).
+- [ ] Click **Register Faculty Account** on the Principal Dashboard or navigate to `/create-account`.
 - [ ] Enter a new faculty member's name, employee ID, email, department, and designation.
-- [ ] Click **Create Account**.
+- [ ] Click **Create Faculty Account**.
 - [ ] Confirm a popup modal appears showing the **Generated Temporary Password** and account summary.
 
 ### 5. Mandatory First-Login Password Change

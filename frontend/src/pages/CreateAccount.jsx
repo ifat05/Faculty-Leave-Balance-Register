@@ -12,7 +12,9 @@ import {
   Key, 
   CheckCircle2, 
   Copy, 
-  AlertCircle 
+  AlertCircle,
+  Phone,
+  Calendar
 } from 'lucide-react';
 import AuthLayout from '../layouts/AuthLayout';
 import { DEPARTMENTS, DESIGNATIONS, ROLES } from '../data/demoAccounts';
@@ -27,6 +29,8 @@ export default function CreateAccount() {
     email: '',
     department: DEPARTMENTS[0],
     designation: DESIGNATIONS[2], // Assistant Professor
+    mobileNumber: '',
+    joiningDate: new Date().toISOString().split('T')[0],
     role: 'FACULTY',
     accountStatus: 'ACTIVE',
   });
@@ -72,6 +76,14 @@ export default function CreateAccount() {
       newErrors.designation = 'Designation is required';
     }
 
+    if (!formData.mobileNumber.trim()) {
+      newErrors.mobileNumber = 'Mobile number is required';
+    }
+
+    if (!formData.joiningDate) {
+      newErrors.joiningDate = 'Joining date is required';
+    }
+
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
@@ -84,9 +96,12 @@ export default function CreateAccount() {
       const res = await createUserApi({
         name: formData.fullName.trim(),
         employeeId: formData.employeeId.trim().toUpperCase(),
+        staffId: formData.employeeId.trim().toUpperCase(),
         email: formData.email.trim().toLowerCase(),
         department: formData.department.trim(),
         designation: formData.designation.trim(),
+        mobileNumber: formData.mobileNumber.trim(),
+        joiningDate: formData.joiningDate,
         role: formData.role,
         isActive: formData.accountStatus === 'ACTIVE',
       });
@@ -98,6 +113,8 @@ export default function CreateAccount() {
           email: res.user.email,
           department: res.user.department,
           designation: res.user.designation,
+          mobileNumber: res.user.mobileNumber,
+          joiningDate: res.user.joiningDate,
           role: res.user.role,
           tempPassword: res.temporaryPassword,
         });
@@ -129,11 +146,11 @@ export default function CreateAccount() {
         <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
         <div className="text-xs text-amber-800 space-y-1">
           <p className="font-semibold text-amber-900">
-            Authorized Administrator Action
+            Authorized Principal Action
           </p>
           <p>
             Public faculty self-registration is strictly disallowed. Accounts must be registered 
-            by an authenticated Administrator. A secure temporary password will be generated and saved in MongoDB.
+            by an authenticated Principal. A secure temporary password will be generated and saved in MongoDB.
           </p>
         </div>
       </div>
@@ -306,6 +323,70 @@ export default function CreateAccount() {
           </div>
         </div>
 
+        {/* Mobile Number & Joining Date Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {/* Mobile Number */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Mobile Number <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Phone className="w-4 h-4" />
+              </div>
+              <input
+                type="tel"
+                name="mobileNumber"
+                value={formData.mobileNumber}
+                onChange={handleChange}
+                placeholder="e.g. +91 98765 43210"
+                disabled={isSubmitting}
+                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
+                  errors.mobileNumber
+                    ? 'border-error focus:ring-1 focus:ring-error'
+                    : 'border-slate-300 focus:border-secondary focus:ring-1 focus:ring-secondary'
+                }`}
+              />
+            </div>
+            {errors.mobileNumber && (
+              <p className="text-xs text-error mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {errors.mobileNumber}
+              </p>
+            )}
+          </div>
+
+          {/* Joining Date */}
+          <div>
+            <label className="block text-xs font-semibold text-slate-700 mb-1">
+              Joining Date <span className="text-rose-500">*</span>
+            </label>
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                <Calendar className="w-4 h-4" />
+              </div>
+              <input
+                type="date"
+                name="joiningDate"
+                value={formData.joiningDate}
+                onChange={handleChange}
+                disabled={isSubmitting}
+                className={`w-full pl-9 pr-3 py-2 text-sm rounded-lg border bg-white focus:outline-none transition-colors ${
+                  errors.joiningDate
+                    ? 'border-error focus:ring-1 focus:ring-error'
+                    : 'border-slate-300 focus:border-secondary focus:ring-1 focus:ring-secondary'
+                }`}
+              />
+            </div>
+            {errors.joiningDate && (
+              <p className="text-xs text-error mt-1 flex items-center gap-1">
+                <AlertCircle className="w-3.5 h-3.5" />
+                {errors.joiningDate}
+              </p>
+            )}
+          </div>
+        </div>
+
         {/* Role & Status Row */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           {/* Role */}
@@ -365,12 +446,12 @@ export default function CreateAccount() {
           <button
             type="submit"
             disabled={isSubmitting}
-            className="w-full py-2.5 px-4 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
+            className="w-full py-2.5 px-4 rounded-lg bg-[#0d9488] hover:bg-[#0f766e] text-white text-sm font-semibold tracking-wide flex items-center justify-center gap-2 shadow-sm transition-all duration-150 active:scale-99 disabled:opacity-60 cursor-pointer"
           >
             {isSubmitting ? (
               <div className="w-4 h-4 border-2 border-white/40 border-t-white rounded-full animate-spin" />
             ) : (
-              'Create Faculty Account & Issue Temporary Password'
+              'Create Faculty Account'
             )}
           </button>
         </div>
@@ -379,11 +460,11 @@ export default function CreateAccount() {
       {/* Back Navigation */}
       <div className="mt-6 pt-4 border-t border-slate-100 flex items-center justify-between text-xs text-slate-500">
         <Link
-          to="/dashboard/admin"
+          to="/dashboard/principal"
           className="inline-flex items-center gap-1.5 text-slate-600 hover:text-primary transition-colors font-medium"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
-          Back to Admin Dashboard
+          Back to Principal Dashboard
         </Link>
         <Link
           to="/login"
@@ -433,6 +514,16 @@ export default function CreateAccount() {
                 <span className="font-medium text-slate-700">{createdModal.designation}</span>
               </div>
               <div className="flex justify-between py-1 border-b border-slate-200/60">
+                <span className="text-slate-400">Mobile Number:</span>
+                <span className="font-medium text-slate-700">{createdModal.mobileNumber}</span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-200/60">
+                <span className="text-slate-400">Joining Date:</span>
+                <span className="font-medium text-slate-700">
+                  {createdModal.joiningDate ? new Date(createdModal.joiningDate).toLocaleDateString('en-IN') : 'N/A'}
+                </span>
+              </div>
+              <div className="flex justify-between py-1 border-b border-slate-200/60">
                 <span className="text-slate-400">Role Assigned:</span>
                 <span className="font-bold text-primary">{createdModal.role}</span>
               </div>
@@ -475,7 +566,7 @@ export default function CreateAccount() {
                 Register Another User
               </button>
               <Link
-                to="/dashboard/admin"
+                to="/dashboard/principal"
                 className="flex-1 py-2 px-3 text-xs font-semibold rounded-lg bg-primary hover:bg-primary-hover text-white text-center transition-colors shadow-xs"
               >
                 Back to Dashboard

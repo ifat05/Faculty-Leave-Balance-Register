@@ -57,7 +57,7 @@ async function runRateLimiterTests() {
   console.log('--- Test 1: Normal Logins for All 4 Roles (16+ attempts from same IP) ---');
   const accounts = [
     { email: 'faculty@college.edu', role: 'FACULTY' },
-    { email: 'admin@college.edu', role: 'ADMIN' },
+    { email: 'admin@college.edu', role: 'PRINCIPAL' },
     { email: 'hod.cse@college.edu', role: 'HOD' },
     { email: 'principal@college.edu', role: 'PRINCIPAL' },
   ];

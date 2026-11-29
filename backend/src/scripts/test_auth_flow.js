@@ -97,14 +97,14 @@ async function runTests() {
   const postLogoutMe = await request('/api/auth/me', 'GET', null, clearedCookie);
   assert('/api/auth/me rejects after cookie is cleared', postLogoutMe.statusCode === 401, `Got ${postLogoutMe.statusCode}`);
 
-  // 4. Admin Login
-  console.log('\n--- Test 4: Admin Login ---');
-  const adminLogin = await request('/api/auth/login', 'POST', {
-    email: 'admin@college.edu',
+  // 4. Principal Login
+  console.log('\n--- Test 4: Principal Login ---');
+  const princLogin = await request('/api/auth/login', 'POST', {
+    email: 'principal@college.edu',
     password: 'Password@123',
   });
-  assert('Admin login returns status 200', adminLogin.statusCode === 200, `Got ${adminLogin.statusCode}`);
-  assert('Admin user returned with ADMIN role', adminLogin.data?.user?.role === 'ADMIN', JSON.stringify(adminLogin.data));
+  assert('Principal login returns status 200', princLogin.statusCode === 200, `Got ${princLogin.statusCode}`);
+  assert('Principal user returned with PRINCIPAL role', princLogin.data?.user?.role === 'PRINCIPAL', JSON.stringify(princLogin.data));
 
   // 5. HOD Login
   console.log('\n--- Test 5: HOD Login ---');
@@ -115,14 +115,14 @@ async function runTests() {
   assert('HOD login returns status 200', hodLogin.statusCode === 200, `Got ${hodLogin.statusCode}`);
   assert('HOD user returned with HOD role', hodLogin.data?.user?.role === 'HOD', JSON.stringify(hodLogin.data));
 
-  // 6. Principal Login
-  console.log('\n--- Test 6: Principal Login ---');
-  const princLogin = await request('/api/auth/login', 'POST', {
-    email: 'principal@college.edu',
+  // 6. Migrated Admin Account (admin@college.edu now has PRINCIPAL role)
+  console.log('\n--- Test 6: Migrated Admin Account (Role is PRINCIPAL) ---');
+  const adminLogin = await request('/api/auth/login', 'POST', {
+    email: 'admin@college.edu',
     password: 'Password@123',
   });
-  assert('Principal login returns status 200', princLogin.statusCode === 200, `Got ${princLogin.statusCode}`);
-  assert('Principal user returned with PRINCIPAL role', princLogin.data?.user?.role === 'PRINCIPAL', JSON.stringify(princLogin.data));
+  assert('Legacy admin account returns status 200', adminLogin.statusCode === 200, `Got ${adminLogin.statusCode}`);
+  assert('Legacy admin user has PRINCIPAL role', adminLogin.data?.user?.role === 'PRINCIPAL', JSON.stringify(adminLogin.data));
 
   // 7. Incorrect Password Rejection
   console.log('\n--- Test 7: Incorrect Password Rejection ---');

@@ -6,7 +6,9 @@
   "scripts": {
     "start": "node --use-system-ca src/server.js",
     "dev": "nodemon --use-system-ca src/server.js",
-    "seed": "node --use-system-ca src/scripts/seed.js"
+    "test": "node tests/phase4_verification.js",
+    "seed": "node --use-system-ca src/scripts/seed.js",
+    "migrate": "node --use-system-ca src/scripts/migrate_admin_to_principal.js"
   },
   "keywords": [
     "faculty",

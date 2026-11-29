@@ -143,6 +143,105 @@ Faculty Leave Balance Register Administration`,
 };
 
 /**
+ * Dispatches an automated unapplied absence reminder email using real Gmail SMTP
+ * @param {Object} options
+ * @param {string} options.toEmail - Recipient faculty email address
+ * @param {string} options.facultyName - Name of the faculty member
+ * @param {string} options.absenceDateFormatted - Formatted date string (e.g. 15 Jan 2026)
+ * @param {number} options.reminderNumber - Sequential reminder number (1, 2, 3...)
+ * @param {number} options.attemptNumber - Delivery attempt number for this reminder (1, 2, 3)
+ * @returns {Promise<{ success: boolean, messageId?: string, accepted?: string[], rejected?: string[], response?: string, error?: string }>}
+ */
+const sendAbsenceReminderEmail = async ({
+  toEmail,
+  facultyName,
+  absenceDateFormatted,
+  reminderNumber,
+  attemptNumber,
+}) => {
+  if (!isEmailConfigured()) {
+    console.warn('⚠️ [Email Service Warning] EMAIL_USER or EMAIL_PASS is missing in backend/.env.');
+    return {
+      success: false,
+      error: 'EMAIL_CONFIG_MISSING',
+      message: 'Email delivery is currently not configured on this server.',
+    };
+  }
+
+  const transporter = createTransporter();
+
+  const mailOptions = {
+    from: `"Faculty Leave Register" <${process.env.EMAIL_USER}>`,
+    to: toEmail,
+    replyTo: process.env.EMAIL_USER,
+    subject: `Reminder #${reminderNumber}: Action Required - Unapplied Absence on ${absenceDateFormatted}`,
+    priority: 'high',
+    headers: {
+      'X-Priority': '1',
+      'X-MSMail-Priority': 'High',
+      'Importance': 'high',
+      'X-Mailer': 'Faculty Leave Management System',
+    },
+    text: `Dear ${facultyName},
+
+This is an automated notification (Reminder #${reminderNumber}) regarding your recorded absence on ${absenceDateFormatted}.
+
+Our records indicate that no formal leave application has been submitted for this date.
+
+Please log in to the Faculty Leave Balance Register portal as soon as possible and submit a regular leave application:
+Portal: http://localhost:5173/leave/apply
+
+If you have already submitted an application, this reminder cadence will automatically resolve.
+
+Sincerely,
+Office of the Principal & Academic Administration
+Faculty Leave Balance Register`,
+    html: `
+      <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 580px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden;">
+        <div style="background-color: #142B4A; padding: 24px; text-align: center;">
+          <h1 style="color: #ffffff; margin: 0; font-size: 20px; font-weight: 700;">Faculty Leave Balance Register</h1>
+          <p style="color: #94a3b8; margin: 4px 0 0 0; font-size: 13px;">Academic Administration Portal</p>
+        </div>
+        <div style="padding: 32px 28px; color: #1e293b; line-height: 1.6;">
+          <div style="background-color: #fef3c7; border-left: 4px solid #f59e0b; padding: 12px 16px; border-radius: 4px; margin-bottom: 20px; font-size: 14px; color: #92400e;">
+            <strong>Reminder #${reminderNumber}:</strong> Action required for unapplied absence.
+          </div>
+          <p style="margin-top: 0; font-size: 15px;">Dear <strong>${facultyName}</strong>,</p>
+          <p style="font-size: 14px; color: #475569;">
+            Institutional attendance records indicate an unapplied absence recorded for your profile on <strong>${absenceDateFormatted}</strong>.
+          </p>
+          <div style="background-color: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 16px 20px; margin: 20px 0;">
+            <p style="margin: 0; font-size: 13px; color: #64748b;">Recorded Absence Date</p>
+            <p style="margin: 4px 0 0 0; font-size: 18px; font-weight: 700; color: #142B4A;">${absenceDateFormatted}</p>
+          </div>
+          <p style="font-size: 14px; color: #475569;">
+            Please log in to submit your formal leave application to regularize this absence:
+          </p>
+          <div style="text-align: center; margin: 24px 0;">
+            <a href="http://localhost:5173/leave/apply" style="background-color: #142B4A; color: #ffffff; padding: 12px 24px; border-radius: 6px; text-decoration: none; font-weight: 600; font-size: 14px; display: inline-block;">Submit Leave Application</a>
+          </div>
+          <p style="font-size: 12px; color: #64748b; margin-bottom: 0;">
+            Note: Once your application is submitted, reminder notifications will automatically stop. Reminders repeat every 48 hours until regularized.
+          </p>
+        </div>
+        <div style="background-color: #f8fafc; padding: 16px; text-align: center; border-top: 1px solid #e2e8f0; font-size: 12px; color: #94a3b8;">
+          Faculty Leave Balance Register • Academic Administration System
+        </div>
+      </div>
+    `,
+  };
+
+  const info = await transporter.sendMail(mailOptions);
+  return {
+    success: true,
+    messageId: info.messageId,
+    accepted: info.accepted,
+    rejected: info.rejected,
+    response: info.response,
+  };
+};
+
+/**
  * Verifies SMTP connection to Gmail without sending an email
  */
 const verifyEmailConfig = async () => {
@@ -163,4 +262,5 @@ module.exports = {
   isEmailConfigured,
   verifyEmailConfig,
   sendPasswordResetOtp,
+  sendAbsenceReminderEmail,
 };
